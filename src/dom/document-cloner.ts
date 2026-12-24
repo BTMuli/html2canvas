@@ -412,6 +412,7 @@ export class DocumentCloner {
     if (
       !document ||
       !value ||
+      value === "normal" ||
       value === "none" ||
       value === "-moz-alt-content" ||
       style.display === "none"
