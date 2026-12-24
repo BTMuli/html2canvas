@@ -12,7 +12,10 @@ tmp/
 .editorconfig
 eslint.config.mjs
 .npmignore
-.prettierrc
+.prettierrc.yml
+.prettierignore
+.husky/
+eslint/
 .npmrc
 pnpm-lock.yaml
 jest.config.js

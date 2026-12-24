@@ -1,0 +1,20 @@
+# Dependencies, editor settings, and generated output
+node_modules/
+.idea/
+.vscode/
+dist/
+build/
+tmp/
+results/
+.husky/_/
+pnpm-lock.yaml
+
+# Rendering fixtures: whitespace and layout are part of the test input.
+tests/reftests/
+tests/assets/
+tests/**/*.html
+tests/**/*.css
+examples/
+
+# Generated release history
+CHANGELOG.md

@@ -16,15 +16,15 @@ Install this fork as `@btmuli/html2canvas`. The original project is [html2canvas
     pnpm add @btmuli/html2canvas
 
 ```javascript
-import html2canvas from '@btmuli/html2canvas';
+import html2canvas from "@btmuli/html2canvas";
 ```
-    
+
 ## Usage
 
 To render an `element` with html2canvas with some (optional) [options](/configuration/), simply call `html2canvas(element, options);`
 
 ```javascript
-html2canvas(document.body).then(function(canvas) {
-    document.body.appendChild(canvas);
+html2canvas(document.body).then(function (canvas) {
+  document.body.appendChild(canvas);
 });
 ```

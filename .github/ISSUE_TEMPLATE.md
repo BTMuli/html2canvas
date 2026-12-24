@@ -1,4 +1,4 @@
-Please make sure you are testing with the latest [release of html2canvas](https://github.com/niklasvh/html2canvas/releases). 
+Please make sure you are testing with the latest [release of html2canvas](https://github.com/niklasvh/html2canvas/releases).
 Old versions are not supported and issues reported for them will be closed.
 
 # Please follow the general troubleshooting steps first:
@@ -14,6 +14,6 @@ Please replace this line with a brief summary of your issue **AND** if possible 
 
 ### Specifications:
 
- * html2canvas version tested with:
- * Browser & version:
- * Operating system:
+- html2canvas version tested with:
+- Browser & version:
+- Operating system:

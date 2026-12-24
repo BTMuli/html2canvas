@@ -1,7 +1,7 @@
 allowBuilds:
-  '@appium/coresim': false
-  '@parcel/watcher': false
-  '@swc/core': true
+  "@appium/coresim": false
+  "@parcel/watcher": false
+  "@swc/core": true
   aws-sdk: false
   core-js: false
   es5-ext: false

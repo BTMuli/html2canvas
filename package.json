@@ -1,20 +1,44 @@
 {
-  "title": "html2canvas",
   "name": "@btmuli/html2canvas",
-  "description": "BTMuli's fork of html2canvas: screenshots with JavaScript",
-  "main": "dist/html2canvas.js",
-  "module": "dist/html2canvas.esm.js",
-  "typings": "dist/types/index.d.ts",
-  "browser": "dist/html2canvas.js",
+  "title": "html2canvas",
   "version": "1.4.1",
+  "description": "BTMuli's fork of html2canvas: screenshots with JavaScript",
   "packageManager": "pnpm@12.30.1",
-  "files": [
-    "dist",
-    "CHANGELOG.md"
-  ],
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/"
+  "scripts": {
+    "prebuild": "rimraf dist/ && rimraf build/ && mkdirp dist && mkdirp build",
+    "typecheck:native": "tsc --noEmit",
+    "build": "pnpm run typecheck:native && pnpm run build:types && rollup -c rollup.config.mjs && pnpm run build:create-reftest-list && pnpm run build:testrunner && pnpm run build:minify",
+    "build:types": "tsc --emitDeclarationOnly",
+    "typecheck:tests": "tsc --noEmit -p tests/tsconfig.json && tsc --noEmit -p tests/tsconfig.reftest.json",
+    "build:testrunner": "pnpm run typecheck:tests && rollup -c tests/rollup.config.mjs",
+    "build:minify": "uglifyjs --compress arrows=false --comments /^!/ -o dist/html2canvas.min.js --mangle -- dist/html2canvas.js",
+    "build:create-reftest-list": "tsx scripts/create-reftest-list.ts tests/reftests/ignore.txt build/reftests.ts",
+    "release": "standard-version",
+    "format": "pnpm run prettier",
+    "lint": "pnpm run lint:check",
+    "test": "pnpm run lint && pnpm run unittest && pnpm run karma",
+    "unittest": "jest",
+    "reftests-diff": "mkdirp tmp/snapshots && jest --roots=tests --testMatch=**/reftest-diff.ts",
+    "karma": "tsx tests/karma.ts",
+    "watch": "rollup -c rollup.config.mjs -w",
+    "watch:unittest": "jest --watch",
+    "start": "tsx tests/server.ts --port=8080 --cors=8081",
+    "lint:check": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "prettier": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
+  },
+  "engines": {
+    "node": ">=8.0.0"
+  },
+  "lint-staged": {
+    "*.{ts,js,mjs,cjs,json,yml,yaml}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{md,css,html}": "prettier --write",
+    ".swcrc": "prettier --write"
   },
   "author": {
     "name": "BTMuli",
@@ -28,15 +52,30 @@
       "url": "https://hertzen.com"
     }
   ],
-  "engines": {
-    "node": ">=8.0.0"
-  },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/BTMuli/html2canvas.git"
   },
+  "homepage": "https://github.com/BTMuli/html2canvas#readme",
   "bugs": {
     "url": "https://github.com/BTMuli/html2canvas/issues"
+  },
+  "main": "dist/html2canvas.js",
+  "module": "dist/html2canvas.esm.js",
+  "typings": "dist/types/index.d.ts",
+  "browser": "dist/html2canvas.js",
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "css-line-break": "^2.1.0",
+    "text-segmentation": "^1.0.3"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^29.1.2",
@@ -66,16 +105,20 @@
     "es6-promise": "^4.2.8",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-jsonc": "^3.4.2",
     "eslint-plugin-prettier": "5.5.7",
+    "eslint-plugin-yml": "^3.10.1",
     "express": "^5.3.0",
     "filenamify-url": "4.0.0",
     "glob": "15.0.10",
     "html2canvas-proxy": "1.0.1",
+    "husky": "^9.1.7",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jest-image-snapshot": "^6.5.2",
     "jquery": "^4.1.0",
     "js-polyfills": "^0.1.43",
+    "jsonc-eslint-parser": "^3.3.2",
     "karma": "^6.4.4",
     "karma-chrome-launcher": "^3.2.0",
     "karma-edge-launcher": "^0.4.2",
@@ -85,6 +128,7 @@
     "karma-mocha": "^2.0.1",
     "karma-safarinative-launcher": "^1.1.0",
     "karma-sauce-launcher": "^4.3.6",
+    "lint-staged": "17.7.0",
     "mkdirp": "^3.0.1",
     "mocha": "^12.0.3",
     "node-simctl": "^10.0.10",
@@ -101,32 +145,7 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-native": "npm:typescript@^7.1.2",
     "uglify-js": "^3.19.3",
+    "yaml-eslint-parser": "^2.1.0",
     "yargs": "^18.2.1"
-  },
-  "scripts": {
-    "prebuild": "rimraf dist/ && rimraf build/ && mkdirp dist && mkdirp build",
-    "typecheck:native": "tsc --noEmit",
-    "build": "pnpm run typecheck:native && pnpm run build:types && rollup -c rollup.config.mjs && pnpm run build:create-reftest-list && pnpm run build:testrunner && pnpm run build:minify",
-    "build:types": "tsc --emitDeclarationOnly",
-    "typecheck:tests": "tsc --noEmit -p tests/tsconfig.json && tsc --noEmit -p tests/tsconfig.reftest.json",
-    "build:testrunner": "pnpm run typecheck:tests && rollup -c tests/rollup.config.mjs",
-    "build:minify": "uglifyjs --compress arrows=false --comments /^!/ -o dist/html2canvas.min.js --mangle -- dist/html2canvas.js",
-    "build:create-reftest-list": "tsx scripts/create-reftest-list.ts tests/reftests/ignore.txt build/reftests.ts",
-    "release": "standard-version",
-    "format": "prettier --write \"{src,tests,scripts}/**/*.ts\"",
-    "lint": "eslint src/**/*.ts --max-warnings 0",
-    "test": "pnpm run lint && pnpm run unittest && pnpm run karma",
-    "unittest": "jest",
-    "reftests-diff": "mkdirp tmp/snapshots && jest --roots=tests --testMatch=**/reftest-diff.ts",
-    "karma": "tsx tests/karma.ts",
-    "watch": "rollup -c rollup.config.mjs -w",
-    "watch:unittest": "jest --watch",
-    "start": "tsx tests/server.ts --port=8080 --cors=8081"
-  },
-  "homepage": "https://github.com/BTMuli/html2canvas#readme",
-  "license": "MIT",
-  "dependencies": {
-    "css-line-break": "^2.1.0",
-    "text-segmentation": "^1.0.3"
   }
 }

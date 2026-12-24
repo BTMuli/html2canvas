@@ -1,17 +1,17 @@
 export class Logger {
-    debug(): void {}
+  debug(): void {}
 
-    static create(): void {}
+  static create(): void {}
 
-    static destroy(): void {}
+  static destroy(): void {}
 
-    static getInstance(): Logger {
-        return logger;
-    }
+  static getInstance(): Logger {
+    return logger;
+  }
 
-    info(): void {}
+  info(): void {}
 
-    error(): void {}
+  error(): void {}
 }
 
 export const logger = new Logger();
