@@ -74,81 +74,78 @@ export class DocumentCloner {
   }
 
   async toIFrame(ownerDocument: Document, windowSize: Bounds): Promise<HTMLIFrameElement> {
-    const iframe: HTMLIFrameElement = createIFrameContainer(ownerDocument, windowSize);
+    const iframe = createIFrameContainer(ownerDocument, windowSize);
     let loader: ReturnType<typeof iframeLoader> | undefined;
     try {
-      if (!iframe.contentWindow) {
-        throw new Error(`Unable to find iframe window`);
-      }
-
+      const cloneWindow = iframe.contentWindow;
+      if (!cloneWindow) throw new Error("Unable to find iframe window");
       const scrollX = (ownerDocument.defaultView as Window).pageXOffset;
       const scrollY = (ownerDocument.defaultView as Window).pageYOffset;
-
-      const cloneWindow = iframe.contentWindow;
-      const documentClone: Document = cloneWindow.document;
-
-      /* Chrome doesn't detect relative background-images assigned in inline <style> sheets when fetched through getComputedStyle
-         if window url is about:blank, we can assign the url to current by writing onto the document
-         */
+      let documentClone = cloneWindow.document;
+      const skeleton =
+        ownerDocument.compatMode === "CSS1Compat"
+          ? "<!DOCTYPE html><html data-html2canvas-bootstrap><head></head><body></body></html>"
+          : "<html data-html2canvas-bootstrap><head></head><body></body></html>";
 
       loader = iframeLoader(iframe);
-      const iframeLoad = loader.promise.then(async () => {
-        this.scrolledElements.forEach(restoreNodeScroll);
-        if (cloneWindow) {
-          cloneWindow.scrollTo(windowSize.left, windowSize.top);
-          if (
-            /(iPad|iPhone|iPod)/g.test(navigator.userAgent) &&
-            (cloneWindow.scrollY !== windowSize.top || cloneWindow.scrollX !== windowSize.left)
-          ) {
-            this.context.logger.warn("Unable to restore scroll position for cloned document");
-            this.context.windowBounds = this.context.windowBounds.add(
-              cloneWindow.scrollX - windowSize.left,
-              cloneWindow.scrollY - windowSize.top,
-              0,
-              0,
-            );
-          }
-        }
-
-        const onclone = this.options.onclone;
-
-        const referenceElement = this.clonedReferenceElement;
-
-        if (typeof referenceElement === "undefined") {
-          return Promise.reject(
-            `Error finding the ${this.referenceElement.nodeName} in the cloned document`,
-          );
-        }
-
-        if (documentClone.fonts && documentClone.fonts.ready) {
-          await documentClone.fonts.ready;
-        }
-
-        if (/(AppleWebKit)/g.test(navigator.userAgent)) {
-          await imagesReady(documentClone);
-        }
-
-        if (typeof onclone === "function") {
-          return Promise.resolve()
-            .then(() => onclone(documentClone, referenceElement))
-            .then(() => iframe);
-        }
-
-        return iframe;
-      });
-
-      documentClone.open();
-      while (documentClone.firstChild) documentClone.removeChild(documentClone.firstChild);
-      if (ownerDocument.doctype) {
-        documentClone.appendChild(documentClone.adoptNode(ownerDocument.doctype.cloneNode(false)));
+      try {
+        documentClone.open();
+        // Only constant markup is passed to the parser. This preserves the original parsing mode.
+        documentClone.write(skeleton);
+      } catch (error) {
+        if ((error as Error)?.name !== "TypeError") throw error;
+        // A Trusted Types policy can prohibit the parser sink. Navigate to a same-origin Blob
+        // containing the constant skeleton instead, without creating a permissive TT policy.
+        loader.cancel();
+        loader = undefined;
+        documentClone = await bootstrapCloneDocument(iframe, skeleton);
       }
-      // Chrome scrolls the parent document for some reason after the write to the cloned window???
-      restoreOwnerScroll(this.referenceElement.ownerDocument, scrollX, scrollY);
       setClonedBase(this.documentElement, ownerDocument.baseURI);
-      documentClone.appendChild(documentClone.adoptNode(this.documentElement));
-      documentClone.close();
+      const stylesReady = loader ? Promise.resolve() : waitForClonedStyles(this.documentElement);
+      const originalDoctype = ownerDocument.doctype;
+      if (documentClone.doctype) documentClone.removeChild(documentClone.doctype);
+      if (originalDoctype)
+        documentClone.insertBefore(
+          documentClone.importNode(originalDoctype, false),
+          documentClone.documentElement,
+        );
+      documentClone.replaceChild(
+        documentClone.adoptNode(this.documentElement),
+        documentClone.documentElement,
+      );
+      restoreOwnerScroll(this.referenceElement.ownerDocument, scrollX, scrollY);
+      if (loader) {
+        documentClone.close();
+        await loader.promise;
+      } else {
+        await stylesReady;
+      }
 
-      return await iframeLoad;
+      this.scrolledElements.forEach(restoreNodeScroll);
+      cloneWindow.scrollTo(windowSize.left, windowSize.top);
+      if (
+        /(iPad|iPhone|iPod)/g.test(navigator.userAgent) &&
+        (cloneWindow.scrollY !== windowSize.top || cloneWindow.scrollX !== windowSize.left)
+      ) {
+        this.context.logger.warn("Unable to restore scroll position for cloned document");
+        this.context.windowBounds = this.context.windowBounds.add(
+          cloneWindow.scrollX - windowSize.left,
+          cloneWindow.scrollY - windowSize.top,
+          0,
+          0,
+        );
+      }
+      const referenceElement = this.clonedReferenceElement;
+      if (typeof referenceElement === "undefined") {
+        throw new Error(
+          `Error finding the ${this.referenceElement.nodeName} in the cloned document`,
+        );
+      }
+      if (documentClone.fonts && documentClone.fonts.ready) await documentClone.fonts.ready;
+      if (/(AppleWebKit)/g.test(navigator.userAgent)) await imagesReady(documentClone);
+      if (typeof this.options.onclone === "function")
+        await this.options.onclone(documentClone, referenceElement);
+      return iframe;
     } catch (error) {
       loader?.cancel();
       if (this.options.removeContainer ?? true) DocumentCloner.destroy(iframe);
@@ -549,6 +546,59 @@ const createIFrameContainer = (ownerDocument: Document, bounds: Bounds): HTMLIFr
 
   return cloneIframeContainer;
 };
+
+const bootstrapCloneDocument = (iframe: HTMLIFrameElement, skeleton: string): Promise<Document> => {
+  const url = URL.createObjectURL(new Blob([skeleton], { type: "text/html;charset=utf-8" }));
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timeout);
+      iframe.onload = iframe.onerror = null;
+      URL.revokeObjectURL(url);
+    };
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error("Timed out initializing the Trusted Types clone"));
+    }, 15000);
+    iframe.onload = () => {
+      try {
+        const doc = iframe.contentDocument;
+        if (!doc?.documentElement?.hasAttribute("data-html2canvas-bootstrap")) return;
+        cleanup();
+        resolve(doc);
+      } catch (error) {
+        cleanup();
+        reject(error);
+      }
+    };
+    iframe.onerror = () => {
+      cleanup();
+      reject(new Error("Unable to load the Trusted Types clone document"));
+    };
+    iframe.src = url;
+  });
+};
+
+const waitForClonedStyles = (root: HTMLElement): Promise<unknown[]> =>
+  Promise.all(
+    Array.from(root.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]')).map(
+      (link) =>
+        new Promise<void>((resolve) => {
+          if (link.disabled || !link.href || link.sheet) {
+            resolve();
+            return;
+          }
+          const done = () => {
+            clearTimeout(timeout);
+            link.removeEventListener("load", done);
+            link.removeEventListener("error", done);
+            resolve();
+          };
+          const timeout = setTimeout(done, 15000);
+          link.addEventListener("load", done);
+          link.addEventListener("error", done);
+        }),
+    ),
+  );
 
 export const setClonedBase = (root: HTMLElement, baseURI: string): void => {
   const head = root.querySelector("head");
