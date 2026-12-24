@@ -36,6 +36,11 @@ export class Bounds {
   static EMPTY = new Bounds(0, 0, 0, 0);
 }
 
+export const parseInlineFragments = (context: Context, node: Element): Bounds[] =>
+  Array.from(node.getClientRects())
+    .filter((rect) => rect.width > 0 && rect.height > 0)
+    .map((rect) => Bounds.fromClientRect(context, rect));
+
 export const parseBounds = (context: Context, node: Element): Bounds => {
   return Bounds.fromClientRect(context, node.getBoundingClientRect());
 };

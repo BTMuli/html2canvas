@@ -1,6 +1,7 @@
 import { CSSParsedDeclaration } from "../css/index";
 import { TextContainer } from "./text-container";
-import { Bounds, parseBounds } from "../css/layout/bounds";
+import { Bounds, parseBounds, parseInlineFragments } from "../css/layout/bounds";
+import { DISPLAY } from "../css/property-descriptors/display";
 import { isHTMLElementNode } from "./node-parser";
 import { Context } from "../core/context";
 import { DebuggerType, isDebugging } from "../core/debugger";
@@ -17,6 +18,7 @@ export class ElementContainer {
   readonly textNodes: TextContainer[] = [];
   readonly elements: ElementContainer[] = [];
   bounds: Bounds;
+  readonly inlineFragments: Bounds[];
   flags = 0;
 
   constructor(
@@ -41,6 +43,8 @@ export class ElementContainer {
     }
 
     this.bounds = parseBounds(this.context, element);
+    this.inlineFragments =
+      this.styles.display === DISPLAY.INLINE ? parseInlineFragments(this.context, element) : [];
 
     if (isDebugging(element, DebuggerType.RENDER)) {
       this.flags |= FLAGS.DEBUG_RENDER;

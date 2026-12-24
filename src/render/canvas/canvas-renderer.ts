@@ -841,6 +841,16 @@ export class CanvasRenderer extends Renderer {
 
       if (!isTransparent(styles.backgroundColor)) {
         this.ctx.fillStyle = asString(styles.backgroundColor);
+        const fragments = paint.container.inlineFragments;
+        if (
+          fragments.length > 1 &&
+          getBackgroundValueForIndex(styles.backgroundClip, 0) === BACKGROUND_CLIP.BORDER_BOX
+        ) {
+          // Element client rects include nested inline descendants and line wrapping.
+          // Fill a single path so overlapping fragments do not composite translucent color twice.
+          this.ctx.beginPath();
+          fragments.forEach((rect) => this.ctx.rect(rect.left, rect.top, rect.width, rect.height));
+        }
         this.ctx.fill();
       }
 
