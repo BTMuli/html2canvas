@@ -1,4 +1,5 @@
-import { CSSValue, nonFunctionArgSeparator, Parser } from "../syntax/parser";
+import { CSSValue, Parser } from "../syntax/parser";
+import { isColorSeparator, parseModernColor } from "./modern-color";
 import { TokenType } from "../syntax/tokenizer";
 import { ITypeDescriptor } from "../ITypeDescriptor";
 import { angle, deg } from "./angle";
@@ -10,7 +11,17 @@ export const color: ITypeDescriptor<Color> = {
   name: "color",
   parse: (context: Context, value: CSSValue): Color => {
     if (value.type === TokenType.FUNCTION) {
-      const colorFunction = SUPPORTED_COLOR_FUNCTIONS[value.name];
+      const name = value.name.toLowerCase();
+      if (
+        name === "color" ||
+        name === "lab" ||
+        name === "lch" ||
+        name === "oklab" ||
+        name === "oklch"
+      ) {
+        return pack(...parseModernColor(context, name, value.values));
+      }
+      const colorFunction = SUPPORTED_COLOR_FUNCTIONS[name];
       if (typeof colorFunction === "undefined") {
         throw new Error(`Attempting to parse an unsupported color function "${value.name}"`);
       }
@@ -94,7 +105,7 @@ const getTokenColorValue = (token: CSSValue, i: number): number => {
 };
 
 const rgb = (_context: Context, args: CSSValue[]): number => {
-  const tokens = args.filter(nonFunctionArgSeparator);
+  const tokens = args.filter((token) => !isColorSeparator(token));
 
   if (tokens.length === 3) {
     const [r, g, b] = tokens.map(getTokenColorValue);
@@ -129,7 +140,7 @@ function hue2rgb(t1: number, t2: number, hue: number): number {
 }
 
 const hsl = (context: Context, args: CSSValue[]): number => {
-  const tokens = args.filter(nonFunctionArgSeparator);
+  const tokens = args.filter((token) => !isColorSeparator(token));
   const [hue, saturation, lightness, alpha] = tokens;
 
   const h =
@@ -141,7 +152,7 @@ const hsl = (context: Context, args: CSSValue[]): number => {
     typeof alpha !== "undefined" && isLengthPercentage(alpha) ? getAbsoluteValue(alpha, 1) : 1;
 
   if (s === 0) {
-    return pack(l * 255, l * 255, l * 255, 1);
+    return pack(l * 255, l * 255, l * 255, a);
   }
 
   const t2 = l <= 0.5 ? l * (s + 1) : l + s - l * s;
