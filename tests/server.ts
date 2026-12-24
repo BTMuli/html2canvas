@@ -1,14 +1,14 @@
-import * as express from 'express';
+import express from 'express';
 const cors = require('cors');
 const path = require('path');
 const serveIndex = require('serve-index');
 const proxy = require('html2canvas-proxy');
 import yargs from 'yargs';
-import {ScreenshotRequest} from './types';
+import {mkdirpSync} from 'mkdirp';
+import filenamifyUrl from 'filenamify-url';
+import type {ScreenshotRequest} from './types';
 const fs = require('fs');
 const bodyParser = require('body-parser');
-const filenamifyUrl = require('filenamify-url');
-const mkdirp = require('mkdirp');
 
 export const app = express();
 app.use('/', serveIndex(path.resolve(__dirname, '../'), {icons: true}));
@@ -39,8 +39,8 @@ const prefix = 'data:image/png;base64,';
 const screenshotFolder = '../tmp/reftests';
 const metadataFolder = '../tmp/reftests/metadata';
 
-mkdirp.sync(path.resolve(__dirname, screenshotFolder));
-mkdirp.sync(path.resolve(__dirname, metadataFolder));
+mkdirpSync(path.resolve(__dirname, screenshotFolder));
+mkdirpSync(path.resolve(__dirname, metadataFolder));
 
 const writeScreenshot = (buffer: Buffer, body: ScreenshotRequest) => {
     const filename = `${filenamifyUrl(body.test.replace(/^\/tests\/reftests\//, '').replace(/\.html$/, ''), {
@@ -78,7 +78,7 @@ screenshotApp.use((error: Error, _req: express.Request, _res: express.Response, 
     next();
 });
 
-const args = yargs(process.argv.slice(2)).number(['port', 'cors']).argv;
+const args = yargs(process.argv.slice(2)).number(['port', 'cors']).parseSync();
 
 if (args.port) {
     app.listen(args.port, () => {

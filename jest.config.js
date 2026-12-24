@@ -1,5 +1,7 @@
 module.exports = {
-    preset: 'ts-jest',
     testEnvironment: 'jsdom',
-    roots: ['src']
+    roots: ['<rootDir>/src'],
+    transform: {
+        '^.+\\.(t|j)sx?$': '@swc/jest'
+    }
 };

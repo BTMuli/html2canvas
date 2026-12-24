@@ -67,7 +67,7 @@ Clone git repository:
 
     $ git clone https://github.com/BTMuli/html2canvas.git
 
-Use Node.js 18.12 or newer and pnpm 10.33.0 for development. The package manager version is pinned in `package.json`.
+Use Node.js 24.8 or newer and pnpm 12.30.1 for development. The package manager version is pinned in `package.json`.
 
 Install dependencies:
 

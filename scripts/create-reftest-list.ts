@@ -2,9 +2,8 @@
 
 import {readFileSync, writeFileSync} from 'fs';
 import {resolve, relative} from 'path';
-import {sync} from 'glob';
-
-const slash = require('slash');
+import {globSync} from 'glob';
+import slash from 'slash';
 
 if (process.argv.length <= 2) {
     console.log('No ignore.txt file provided');
@@ -30,12 +29,12 @@ const ignoredTests = readFileSync(path)
         return acc;
     }, {});
 
-const files: string[] = sync('../tests/reftests/**/*.html', {
+const files: string[] = globSync('../tests/reftests/**/*.html', {
     cwd: __dirname,
     root: resolve(__dirname, '../../')
 });
 
-const testList = files.map((filename: string) => `/${slash(relative('../', filename))}`);
+const testList = files.map((filename: string) => `/${slash(relative(resolve(__dirname, '../'), resolve(__dirname, filename)))}`);
 writeFileSync(
     outputPath,
     [

@@ -10,7 +10,7 @@ tests/
 tmp/
 *.iml
 .editorconfig
-.eslintrc
+eslint.config.mjs
 .npmignore
 .prettierrc
 .npmrc
@@ -18,4 +18,6 @@ pnpm-lock.yaml
 jest.config.js
 karma.conf.js
 karma.js
-rollup.config.ts
+rollup.config.mjs
+.swcrc
+pnpm-workspace.yaml

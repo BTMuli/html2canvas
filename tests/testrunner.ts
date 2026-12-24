@@ -2,7 +2,7 @@ import {testList, ignoredTests} from '../build/reftests';
 // @ts-ignore
 import {default as platform} from 'platform';
 // @ts-ignore
-import Promise from 'es6-promise';
+import {Promise} from 'es6-promise';
 import {ScreenshotRequest} from './types';
 
 // @ts-ignore
@@ -11,7 +11,7 @@ const testRunnerUrl = location.href;
 const hasHistoryApi = typeof window.history !== 'undefined' && typeof window.history.replaceState !== 'undefined';
 
 const uploadResults = (canvas: HTMLCanvasElement, url: string) => {
-    return new Promise((resolve: () => void, reject: (error: string) => void) => {
+    return new Promise<void>((resolve, reject) => {
         // @ts-ignore
         const xhr = 'withCredentials' in new XMLHttpRequest() ? new XMLHttpRequest() : new XDomainRequest();
 
@@ -28,8 +28,8 @@ const uploadResults = (canvas: HTMLCanvasElement, url: string) => {
             screenshot: canvas.toDataURL(),
             test: url,
             platform: {
-                name: platform.name,
-                version: platform.version
+                name: platform.name || 'unknown',
+                version: platform.version || 'unknown'
             },
             devicePixelRatio: window.devicePixelRatio || 1,
             windowWidth: window.innerWidth,

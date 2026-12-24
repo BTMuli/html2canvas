@@ -2,8 +2,6 @@
 // Generated on Sat Aug 05 2017 23:42:26 GMT+0800 (Malay Peninsula Standard Time)
 
 const path = require('path');
-const simctl = require('node-simctl');
-const iosSimulator = require('appium-ios-simulator');
 const listenAddress = 'localhost';
 const port = 9876;
 
@@ -153,8 +151,14 @@ module.exports = function(config) {
             return;
         }
         baseBrowserDecorator(this);
-        this.on('start', url => {
-            simctl.getDevices(args.sdk, args.platform).then(devices => {
+        this.on('start', async url => {
+            try {
+                const [{Simctl}, {getSimulator}] = await Promise.all([
+                    import('node-simctl'),
+                    import('appium-ios-simulator')
+                ]);
+                const simctl = new Simctl();
+                const devices = await simctl.getDevices(args.sdk, args.platform);
                 const d = devices.find(d => {
                     return d.name === args.name;
                 });
@@ -166,16 +170,14 @@ module.exports = function(config) {
                     return;
                 }
 
-                return iosSimulator.getSimulator(d.udid).then(device => {
-                    return simctl.bootDevice(d.udid).then(() => device);
-                }).then(device => {
-                    return device.waitForBoot(60 * 5 * 1000).then(() => {
-                        return device.openUrl(url);
-                    });
-                });
-            }).catch(e => {
-                console.log('err,', e);
-            });
+                const device = await getSimulator(d.udid);
+                simctl.udid = d.udid;
+                await simctl.bootDevice();
+                await device.waitForBoot(60 * 5 * 1000);
+                await device.openUrl(url);
+            } catch (e) {
+                log.error('Failed to launch iOS simulator:', e);
+            }
         });
     };
 
@@ -208,7 +210,14 @@ module.exports = function(config) {
         ],
 
         plugins: [
-            'karma-*',
+            require('karma-mocha'),
+            require('karma-junit-reporter'),
+            require('karma-chrome-launcher'),
+            require('karma-firefox-launcher'),
+            require('karma-edge-launcher'),
+            require('karma-ie-launcher'),
+            require('karma-safarinative-launcher'),
+            require('karma-sauce-launcher'),
             {
                 'framework:inline-mocha-fix': ['factory', injectTypedArrayPolyfills]
             },

@@ -1,0 +1,13 @@
+allowBuilds:
+  '@appium/coresim': false
+  '@parcel/watcher': false
+  '@swc/core': true
+  aws-sdk: false
+  core-js: false
+  es5-ext: false
+  esbuild: true
+overrides:
+  # Its Router middleware is also compatible with Express 5.
+  html2canvas-proxy@1.0.1>express: ^4.0.0 || ^5.0.0
+  # Keep the dependency outside pnpm's minimum release age window.
+  update-browserslist-db: 1.4.0
