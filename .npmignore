@@ -16,6 +16,8 @@ tmp/
 .eslintrc
 .npmignore
 .prettierrc
+.npmrc
+pnpm-lock.yaml
 jest.config.js
 karma.conf.js
 karma.js

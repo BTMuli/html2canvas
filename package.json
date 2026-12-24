@@ -7,6 +7,7 @@
   "typings": "dist/types/index.d.ts",
   "browser": "dist/html2canvas.js",
   "version": "1.4.1",
+  "packageManager": "pnpm@10.33.0",
   "author": {
     "name": "Niklas von Hertzen",
     "email": "niklasvh@gmail.com",
@@ -74,6 +75,7 @@
     "karma-mocha": "^2.0.1",
     "karma-safarinative-launcher": "^1.1.0",
     "karma-sauce-launcher": "^2.0.2",
+    "mkdirp": "^1.0.4",
     "mocha": "^9.0.2",
     "node-simctl": "^5.3.0",
     "platform": "^1.3.6",
@@ -98,7 +100,7 @@
   },
   "scripts": {
     "prebuild": "rimraf dist/ && rimraf build/ && mkdirp dist && mkdirp build",
-    "build": "tsc --module commonjs && rollup -c rollup.config.ts && npm run build:create-reftest-list && npm run build:testrunner && npm run build:minify",
+    "build": "tsc --module commonjs && rollup -c rollup.config.ts && pnpm run build:create-reftest-list && pnpm run build:testrunner && pnpm run build:minify",
     "build:testrunner": "rollup -c tests/rollup.config.ts",
     "build:minify": "uglifyjs --compress --comments /^!/ -o dist/html2canvas.min.js --mangle -- dist/html2canvas.js",
     "build:reftest-result-list": "ts-node scripts/create-reftest-result-list.ts",
@@ -107,7 +109,7 @@
     "release": "standard-version",
     "format": "prettier --write \"{src,www/src,tests,scripts}/**/*.ts\"",
     "lint": "eslint src/**/*.ts --max-warnings 0",
-    "test": "npm run lint && npm run unittest && npm run karma",
+    "test": "pnpm run lint && pnpm run unittest && pnpm run karma",
     "unittest": "jest",
     "reftests-diff": "mkdirp tmp/snapshots && jest --roots=tests --testMatch=**/reftest-diff.ts",
     "karma": "ts-node tests/karma",

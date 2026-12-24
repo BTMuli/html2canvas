@@ -56,13 +56,15 @@ Clone git repository:
 
     $ git clone git://github.com/niklasvh/html2canvas.git
 
+Use Node.js 18.12 or newer and pnpm 10.33.0 for development. The package manager version is pinned in `package.json`.
+
 Install dependencies:
 
-    $ npm install
+    $ pnpm install --frozen-lockfile
 
 Build browser bundle
 
-    $ npm run build
+    $ pnpm run build
 
 ### Examples ###
 

@@ -2,6 +2,7 @@
   "name": "html2canvas-website",
   "description": "https://html2canvas.hertzen.com",
   "version": "1.0.0",
+  "packageManager": "pnpm@10.33.0",
   "private": true,
   "author": "Niklas von Hertzen",
   "dependencies": {
@@ -34,8 +35,8 @@
   "scripts": {
     "copy:build": "mkdirp public/dist && cpy ../dist/*.js public/dist",
     "copy:src": "mkdirp public/src && cpy ../src/**/*.ts public/src --parents",
-    "copy": "npm run copy:build && npm run copy:src",
-    "build": "npm run copy && gatsby build",
+    "copy": "pnpm run copy:build && pnpm run copy:src",
+    "build": "pnpm run copy && gatsby build",
     "start": "gatsby develop",
     "test": "echo \"Error: no test specified\" && exit 1"
   }
