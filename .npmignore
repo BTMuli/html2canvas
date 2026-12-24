@@ -2,16 +2,13 @@
 .idea/
 .rpt2_cache
 build/
-configs/
 docs/
 examples/
 scripts/
 src/
 tests/
-www/
 tmp/
 *.iml
-.babelrc
 .editorconfig
 .eslintrc
 .npmignore
