@@ -257,8 +257,12 @@ export class CSSParsedDeclaration {
     this.zIndex = parse(context, zIndex, declaration.zIndex);
   }
 
+  isSubtreeVisible(): boolean {
+    return this.display > 0 && this.opacity > 0;
+  }
+
   isVisible(): boolean {
-    return this.display > 0 && this.opacity > 0 && this.visibility === VISIBILITY.VISIBLE;
+    return this.isSubtreeVisible() && this.visibility === VISIBILITY.VISIBLE;
   }
 
   isTransparent(): boolean {

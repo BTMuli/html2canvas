@@ -32,7 +32,7 @@ const parseNodeTree = (
           .forEach((childNode) => parseNodeTree(context, childNode, parent, root));
       } else {
         const container = createContainer(context, childNode);
-        if (container.styles.isVisible()) {
+        if (container.styles.isSubtreeVisible()) {
           if (createsRealStackingContext(childNode, container, root)) {
             container.flags |= FLAGS.CREATES_REAL_STACKING_CONTEXT;
           } else if (createsStackingContext(container.styles)) {
