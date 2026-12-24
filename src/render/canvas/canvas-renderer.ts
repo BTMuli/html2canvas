@@ -30,6 +30,7 @@ import {
   calculateBackgroundRendering,
   getBackgroundValueForIndex,
   isRenderableSize,
+  backgroundRasterSize,
 } from "../background";
 import { isDimensionToken } from "../../css/syntax/parser";
 import { segmentGraphemes, TextBounds } from "../../css/layout/text";
@@ -631,7 +632,9 @@ export class CanvasRenderer extends Renderer {
     width: number,
     height: number,
   ): HTMLCanvasElement | HTMLImageElement {
-    if (image.width === width && image.height === height) {
+    const sourceWidth = image.naturalWidth || image.width;
+    const sourceHeight = image.naturalHeight || image.height;
+    if (sourceWidth === width && sourceHeight === height) {
       return image;
     }
 
@@ -640,8 +643,27 @@ export class CanvasRenderer extends Renderer {
     canvas.width = Math.max(1, Math.ceil(width));
     canvas.height = Math.max(1, Math.ceil(height));
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-    ctx.drawImage(image, 0, 0, image.width, image.height, 0, 0, width, height);
+    ctx.drawImage(image, 0, 0, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
     return canvas;
+  }
+
+  private createScaledPattern(
+    source: HTMLImageElement | HTMLCanvasElement,
+    sourceWidth: number,
+    sourceHeight: number,
+    width: number,
+    height: number,
+  ): CanvasPattern | null {
+    const pattern = this.ctx.createPattern(source, "repeat");
+    if (!pattern) return null;
+    if (sourceWidth === width && sourceHeight === height) return pattern;
+    if (typeof pattern.setTransform !== "function") return null;
+    try {
+      pattern.setTransform({ a: width / sourceWidth, d: height / sourceHeight });
+      return pattern;
+    } catch {
+      return null;
+    }
   }
 
   async renderBackgroundImage(container: ElementContainer): Promise<void> {
@@ -666,11 +688,11 @@ export class CanvasRenderer extends Renderer {
             imageWidth / imageHeight,
           ]);
           if (!isRenderableSize(width, height)) continue;
-          const pattern = this.ctx.createPattern(
-            this.resizeImage(image, width, height),
-            "repeat",
-          ) as CanvasPattern;
-          this.renderRepeat(path, pattern, x, y);
+          // Scale the pattern instead of first rasterizing it at CSS-pixel resolution.
+          const pattern =
+            this.createScaledPattern(image, imageWidth, imageHeight, width, height) ||
+            this.ctx.createPattern(this.resizeImage(image, width, height), "repeat");
+          if (pattern) this.renderRepeat(path, pattern, x, y);
         }
       } else if (isLinearGradient(backgroundImage)) {
         const [path, x, y, width, height] = calculateBackgroundRendering(container, index, [
@@ -685,22 +707,27 @@ export class CanvasRenderer extends Renderer {
           height,
         );
 
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.ceil(width));
-        canvas.height = Math.max(1, Math.ceil(height));
-        const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-        const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
-
-        processColorStops(backgroundImage.stops, lineLength).forEach((colorStop) =>
-          gradient.addColorStop(colorStop.stop, asString(colorStop.color)),
-        );
-
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, width, height);
-        if (width > 0 && height > 0) {
-          const pattern = this.ctx.createPattern(canvas, "repeat") as CanvasPattern;
-          this.renderRepeat(path, pattern, x, y);
-        }
+        const makeTile = (scale: number): HTMLCanvasElement => {
+          const canvas = document.createElement("canvas");
+          [canvas.width, canvas.height] = backgroundRasterSize(width, height, scale);
+          const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+          ctx.scale(canvas.width / width, canvas.height / height);
+          const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
+          processColorStops(backgroundImage.stops, lineLength).forEach((colorStop) =>
+            gradient.addColorStop(colorStop.stop, asString(colorStop.color)),
+          );
+          ctx.fillStyle = gradient;
+          ctx.fillRect(0, 0, width, height);
+          return canvas;
+        };
+        const canScale =
+          typeof CanvasPattern !== "undefined" &&
+          typeof CanvasPattern.prototype.setTransform === "function";
+        const tile = makeTile(canScale ? this.options.scale : 1);
+        const pattern =
+          this.createScaledPattern(tile, tile.width, tile.height, width, height) ||
+          this.ctx.createPattern(canScale ? makeTile(1) : tile, "repeat");
+        if (pattern) this.renderRepeat(path, pattern, x, y);
       } else if (isRadialGradient(backgroundImage)) {
         const [path, left, top, width, height] = calculateBackgroundRendering(container, index, [
           null,

@@ -96,6 +96,18 @@ const hasIntrinsicValue = (value: number | null): value is number =>
 export const isRenderableSize = (width: number, height: number): boolean =>
   isFinite(width) && isFinite(height) && width > 0 && height > 0;
 
+export const backgroundRasterSize = (
+  width: number,
+  height: number,
+  scale: number,
+): [number, number] => {
+  const rasterScale = isFinite(scale) && scale > 1 ? scale : 1;
+  return [
+    Math.max(1, Math.ceil(width * rasterScale)),
+    Math.max(1, Math.ceil(height * rasterScale)),
+  ];
+};
+
 export const calculateBackgroundSize = (
   size: BackgroundSizeInfo[],
   [intrinsicWidth, intrinsicHeight, intrinsicProportion]: [
