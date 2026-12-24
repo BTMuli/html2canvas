@@ -141,6 +141,7 @@ export class DocumentCloner {
       documentClone.write(`${serializeDoctype(document.doctype)}<html></html>`);
       // Chrome scrolls the parent document for some reason after the write to the cloned window???
       restoreOwnerScroll(this.referenceElement.ownerDocument, scrollX, scrollY);
+      setClonedBase(this.documentElement, ownerDocument.baseURI);
       documentClone.replaceChild(
         documentClone.adoptNode(this.documentElement),
         documentClone.documentElement,
@@ -547,6 +548,19 @@ const createIFrameContainer = (ownerDocument: Document, bounds: Bounds): HTMLIFr
   ownerDocument.body.appendChild(cloneIframeContainer);
 
   return cloneIframeContainer;
+};
+
+export const setClonedBase = (root: HTMLElement, baseURI: string): void => {
+  const head = root.querySelector("head");
+  if (!head) return;
+  const declaredBase = head.querySelector("base[href]");
+  if (declaredBase) {
+    declaredBase.setAttribute("href", baseURI);
+  } else {
+    const base = root.ownerDocument.createElement("base");
+    base.setAttribute("href", baseURI);
+    head.insertBefore(base, head.firstChild);
+  }
 };
 
 const imageReady = (img: HTMLImageElement): Promise<Event | void | string> => {
