@@ -5,6 +5,7 @@ description: "Discover the different features supported by html2canvas"
 
 Below is a list of all the supported CSS properties and values.
 
+- backdrop-filter (`blur()` only, including `-webkit-backdrop-filter`)
 - background
   - background-clip (**Does not support `text`**)
   - background-color
@@ -25,6 +26,7 @@ Below is a list of all the supported CSS properties and values.
 - content
 - color
 - display
+- filter (`blur()` only)
 - flex
 - float
 - font
@@ -71,6 +73,8 @@ Below is a list of all the supported CSS properties and values.
 - word-wrap
 - z-index
 
+Blur is rendered using isolated canvas layers; browsers without Canvas 2D filters use an approximate pixel-based fallback for readable canvases. Complex backdrop roots, clipped or transformed backdrop boundaries, and non-uniform transforms may differ from the browser's rendering.
+
 ## Unsupported CSS properties
 
 These CSS properties are **NOT** currently supported
@@ -79,7 +83,7 @@ These CSS properties are **NOT** currently supported
 - [border-image](https://github.com/niklasvh/html2canvas/issues/1287)
 - [box-decoration-break](https://github.com/niklasvh/html2canvas/issues/552)
 - [box-shadow](https://github.com/niklasvh/html2canvas/pull/1086)
-- [filter](https://github.com/niklasvh/html2canvas/issues/493)
+- [filter functions other than `blur()`](https://github.com/niklasvh/html2canvas/issues/493)
 - [font-variant-ligatures](https://github.com/niklasvh/html2canvas/pull/1085)
 - [mix-blend-mode](https://github.com/niklasvh/html2canvas/issues/580)
 - [object-fit](https://github.com/niklasvh/html2canvas/issues/1064)

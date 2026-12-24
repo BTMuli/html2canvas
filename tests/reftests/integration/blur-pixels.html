@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Filter and backdrop blur pixel checks</title><script src="../../test.js"></script>
+<style>
+body{margin:0}
+#target{position:relative;margin:10px;width:220px;height:250px;background:#fff}
+#group{position:absolute;left:40px;top:25px;width:80px;height:40px;filter:blur(5px)}
+#group div{position:absolute;top:0;width:40px;height:40px;background:#f00}
+#group div+div{left:40px}
+#sibling{position:absolute;left:150px;top:25px;width:40px;height:40px;background:#0f0}
+#clip{position:absolute;left:20px;top:90px;width:80px;height:40px;overflow:hidden}
+#clip div{position:absolute;left:55px;top:5px;width:40px;height:30px;background:#f00;filter:blur(4px)}
+#half{position:absolute;left:145px;top:90px;width:60px;height:40px;opacity:.5;filter:blur(2px)}
+#half div{position:absolute;left:0;top:0;width:60px;height:40px;background:#f00}
+#black{position:absolute;left:0;top:150px;width:110px;height:100px;background:#000}
+#glass{position:absolute;left:50px;top:165px;width:120px;height:70px;border-radius:15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#glass div{position:absolute;left:50px;top:25px;width:20px;height:20px;background:#f00}
+</style></head>
+<body><div id="target"><div id="group"><div></div><div></div></div><div id="sibling"></div><div id="clip"><div></div></div><div id="half"><div></div><div></div></div><div id="black"></div><div id="glass"><div></div></div></div>
+<script>
+window.forceElement=document.getElementById("target");window.h2cOptions={scale:1};
+window.h2cAssert=function(canvas){
+  var supportsFilter=window.CSS && CSS.supports && CSS.supports("filter","blur(5px)");
+  var supportsBackdrop=window.CSS && CSS.supports && (CSS.supports("backdrop-filter","blur(8px)")||CSS.supports("-webkit-backdrop-filter","blur(8px)"));
+  function verify(canvas,scale){
+    var ctx=canvas.getContext("2d");
+    function pixel(x,y){return ctx.getImageData(x*scale,y*scale,1,1).data;}
+    function check(condition,label,data){if(!condition)throw new Error(label+": "+Array.prototype.slice.call(data));}
+    var data;
+    if(supportsFilter){
+      data=pixel(37,45);check(data[0]>240&&data[1]>120&&data[1]<245,"foreground blur extends outside box",data);
+      data=pixel(79,45);check(data[0]>245&&data[1]<10,"adjacent children blurred as a single group",data);
+      data=pixel(98,110);check(data[0]>245&&data[1]<20,"blur inside ancestor clip",data);
+      data=pixel(102,110);check(data[0]>250&&data[1]>250&&data[2]>250,"blur respects ancestor clip",data);
+      data=pixel(175,110);check(data[0]>250&&data[1]>120&&data[1]<135,"opacity applied once to the blurred group",data);
+    }
+    data=pixel(170,45);check(data[0]<5&&data[1]>250&&data[2]<5,"sibling unaffected",data);
+    if(supportsBackdrop){
+      data=pixel(108,180);check(data[0]>45&&data[0]<155&&Math.abs(data[0]-data[1])<5,"backdrop black side blurred",data);
+      data=pixel(112,180);check(data[0]>120&&data[0]<220,"backdrop white side blurred",data);
+      data=pixel(108,155);check(data[0]<5,"backdrop does not extend beyond panel",data);
+      data=pixel(51,166);check(data[0]<5,"backdrop respects rounded border",data);
+      data=pixel(100,191);check(data[0]>250&&data[1]<5&&data[2]<5,"foreground of glass stays sharp",data);
+    }
+  }
+  verify(canvas,1);
+  return html2canvas(window.forceElement,{scale:1,x:45,y:25,width:50,height:40}).then(function(crop){
+    if(supportsFilter){
+      var expected=canvas.getContext("2d").getImageData(45,45,1,1).data;
+      var actual=crop.getContext("2d").getImageData(0,20,1,1).data;
+      if(Math.abs(expected[1]-actual[1])>8)throw new Error("blur must include pixels outside the requested crop: "+Array.prototype.slice.call(actual));
+    }
+    return html2canvas(window.forceElement,{scale:2});
+  }).then(function(result){
+    verify(result,2);
+    var proto=CanvasRenderingContext2D.prototype;
+    var descriptor=Object.getOwnPropertyDescriptor(proto,"filter");
+    if(!descriptor || !descriptor.configurable)return;
+    Object.defineProperty(proto,"filter",{configurable:true,value:undefined,writable:true});
+    function restore(){Object.defineProperty(proto,"filter",descriptor);}
+    return html2canvas(window.forceElement,{scale:1}).then(function(fallback){
+      restore();verify(fallback,1);
+    },function(err){restore();throw err;});
+  });
+};
+</script></body></html>

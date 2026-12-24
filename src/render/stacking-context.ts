@@ -6,6 +6,7 @@ import {
   EffectTarget,
   IElementEffect,
   isClipEffect,
+  isOpacityEffect,
   OpacityEffect,
   TransformEffect,
 } from "./effects";
@@ -75,29 +76,40 @@ export class ElementPaint {
     }
   }
 
-  getEffects(target: EffectTarget): IElementEffect[] {
+  getEffects(
+    target: EffectTarget,
+    isolationRoot: ElementPaint | null = null,
+    omitOwnClip = false,
+  ): IElementEffect[] {
     let inFlow = [POSITION.ABSOLUTE, POSITION.FIXED].indexOf(this.container.styles.position) === -1;
     let parent = this.parent;
-    const effects = this.effects.slice(0);
+    let outsideIsolation = this === isolationRoot;
+    const effects = this.effects.filter(
+      (effect) =>
+        !(omitOwnClip && isClipEffect(effect)) && !(outsideIsolation && isOpacityEffect(effect)),
+    );
     while (parent) {
-      const croplessEffects = parent.effects.filter((effect) => !isClipEffect(effect));
+      const isIsolationRoot = parent === isolationRoot;
+      const croplessEffects = parent.effects.filter(
+        (effect) =>
+          !isClipEffect(effect) &&
+          !((outsideIsolation || isIsolationRoot) && isOpacityEffect(effect)),
+      );
       if (inFlow || parent.container.styles.position !== POSITION.STATIC || !parent.parent) {
         inFlow =
           [POSITION.ABSOLUTE, POSITION.FIXED].indexOf(parent.container.styles.position) === -1;
-        if (parent.container.styles.overflowX !== OVERFLOW.VISIBLE) {
-          const borderBox = calculateBorderBoxPath(parent.curves);
+        if (!outsideIsolation && parent.container.styles.overflowX !== OVERFLOW.VISIBLE) {
           const paddingBox = calculatePaddingBoxPath(parent.curves);
-          if (!equalPath(borderBox, paddingBox)) {
-            effects.unshift(
-              new ClipEffect(paddingBox, EffectTarget.BACKGROUND_BORDERS | EffectTarget.CONTENT),
-            );
-          }
+          effects.unshift(
+            new ClipEffect(paddingBox, EffectTarget.BACKGROUND_BORDERS | EffectTarget.CONTENT),
+          );
         }
         effects.unshift(...croplessEffects);
       } else {
         effects.unshift(...croplessEffects);
       }
 
+      outsideIsolation = outsideIsolation || isIsolationRoot;
       parent = parent.parent;
     }
 
@@ -129,7 +141,12 @@ const parseStackTree = (
 
       const stack = new StackingContext(paintContainer);
 
-      if (child.styles.isPositioned() || child.styles.opacity < 1 || child.styles.isTransformed()) {
+      if (
+        child.styles.isPositioned() ||
+        child.styles.opacity < 1 ||
+        child.styles.isTransformed() ||
+        child.styles.hasBlur()
+      ) {
         const order = child.styles.zIndex.order;
         if (order < 0) {
           let index = 0;

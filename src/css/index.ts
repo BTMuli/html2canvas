@@ -86,9 +86,12 @@ import { paintOrder } from "./property-descriptors/paint-order";
 import { webkitTextStrokeColor } from "./property-descriptors/webkit-text-stroke-color";
 import { webkitTextStrokeWidth } from "./property-descriptors/webkit-text-stroke-width";
 import { Context } from "../core/context";
+import { parseBlur } from "./property-descriptors/blur";
 
 export class CSSParsedDeclaration {
   animationDuration: ReturnType<typeof duration.parse>;
+  backdropBlur: number | null;
+  filterBlur: number | null;
   backgroundClip: ReturnType<typeof backgroundClip.parse>;
   backgroundColor: Color;
   backgroundImage: ReturnType<typeof backgroundImage.parse>;
@@ -159,6 +162,11 @@ export class CSSParsedDeclaration {
 
   constructor(context: Context, declaration: CSSStyleDeclaration) {
     this.animationDuration = parse(context, duration, declaration.animationDuration);
+    this.filterBlur = parseBlur(declaration.filter);
+    this.backdropBlur = parseBlur(
+      declaration.getPropertyValue("backdrop-filter") ||
+        declaration.getPropertyValue("-webkit-backdrop-filter"),
+    );
     this.backgroundClip = parse(context, backgroundClip, declaration.backgroundClip);
     this.backgroundColor = parse(context, backgroundColor, declaration.backgroundColor);
     this.backgroundImage = parse(context, backgroundImage, declaration.backgroundImage);
@@ -267,6 +275,10 @@ export class CSSParsedDeclaration {
 
   isTransparent(): boolean {
     return isTransparent(this.backgroundColor);
+  }
+
+  hasBlur(): boolean {
+    return this.filterBlur !== null || this.backdropBlur !== null;
   }
 
   isTransformed(): boolean {
