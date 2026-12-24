@@ -164,10 +164,8 @@ export default ({data}) => {
                                 }
                             }}
                         >
-                            <h6>Install NPM</h6>
-                            <code css={codeStyle}>npm install --save html2canvas</code>
-                            <h6>Install Yarn</h6>
-                            <code css={codeStyle}>yarn add html2canvas</code>
+                            <h6>Install with pnpm</h6>
+                            <code css={codeStyle}>pnpm add @btmuli/html2canvas</code>
                             <div css={{marginTop: '25px'}}>
                                 <a href={'/dist/html2canvas.js'} css={linkStyle}>
                                     html2canvas.js

@@ -9,14 +9,14 @@ nextTitle: "Configuration"
 
 ## Installing
 
-You can install `html2canvas` through npm or [download a built release](https://github.com/niklasvh/html2canvas/releases).
+Install this fork as `@btmuli/html2canvas`. The original project is [html2canvas](https://github.com/niklasvh/html2canvas).
 
-### npm
+### pnpm
 
-    npm install html2canvas
+    pnpm add @btmuli/html2canvas
 
 ```javascript
-import html2canvas from 'html2canvas';
+import html2canvas from '@btmuli/html2canvas';
 ```
     
 ## Usage

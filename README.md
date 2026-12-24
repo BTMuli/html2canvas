@@ -1,12 +1,15 @@
-html2canvas
+@btmuli/html2canvas
 ===========
 
-[Homepage](https://html2canvas.hertzen.com) | [Downloads](https://github.com/niklasvh/html2canvas/releases) | [Questions](https://github.com/niklasvh/html2canvas/discussions/categories/q-a)
+[Repository](https://github.com/BTMuli/html2canvas) | [Upstream](https://github.com/niklasvh/html2canvas) | [Documentation](https://html2canvas.hertzen.com)
 
 [![Gitter](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/niklasvh/html2canvas?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge) 
-![CI](https://github.com/niklasvh/html2canvas/workflows/CI/badge.svg?branch=master)
-[![NPM Downloads](https://img.shields.io/npm/dm/html2canvas.svg)](https://www.npmjs.org/package/html2canvas)
-[![NPM Version](https://img.shields.io/npm/v/html2canvas.svg)](https://www.npmjs.org/package/html2canvas)
+![CI](https://github.com/BTMuli/html2canvas/actions/workflows/ci.yml/badge.svg?branch=dev)
+[![NPM Downloads](https://img.shields.io/npm/dm/@btmuli/html2canvas.svg)](https://www.npmjs.org/package/@btmuli/html2canvas)
+[![NPM Version](https://img.shields.io/npm/v/@btmuli/html2canvas.svg)](https://www.npmjs.org/package/@btmuli/html2canvas)
+
+This fork is published as `@btmuli/html2canvas`. The `upstream` branch preserves upstream history; development happens on `dev`.
+The original project and copyright belong to Niklas von Hertzen and the html2canvas contributors.
 
 #### JavaScript HTML renderer ####
 
@@ -35,6 +38,14 @@ As each CSS property needs to be manually built to be supported, there are a num
 
 ### Usage ###
 
+    $ pnpm add @btmuli/html2canvas
+
+```javascript
+import html2canvas from '@btmuli/html2canvas';
+```
+
+The browser bundle continues to expose `window.html2canvas`.
+
 The html2canvas library utilizes `Promise`s and expects them to be available in the global context. If you wish to
 support [older browsers](http://caniuse.com/#search=promise) that do not natively support `Promise`s, please include a polyfill such as
 [es6-promise](https://github.com/jakearchibald/es6-promise) before including `html2canvas`.
@@ -50,11 +61,11 @@ The function returns a [Promise](https://developer.mozilla.org/en-US/docs/Web/Ja
 
 ### Building ###
 
-You can download ready builds [here](https://github.com/niklasvh/html2canvas/releases).
+Builds are generated in `dist/` and included in the npm package.
 
 Clone git repository:
 
-    $ git clone git://github.com/niklasvh/html2canvas.git
+    $ git clone https://github.com/BTMuli/html2canvas.git
 
 Use Node.js 18.12 or newer and pnpm 10.33.0 for development. The package manager version is pinned in `package.json`.
 
@@ -70,6 +81,14 @@ Build browser bundle
 
 For more information and examples, please visit the [homepage](https://html2canvas.hertzen.com) or try the [test console](https://html2canvas.hertzen.com/tests/).
 
+### Publishing ###
+
+The `publish.yml` workflow follows MuCli's version-tag publishing flow: pushing a stable `vMAJOR.MINOR.PATCH` tag installs dependencies with pnpm, checks the code, builds the package, and publishes it to npm.
+The tag must match `package.json.version`. The workflow uses Node.js 24.8.0 and npm's OIDC trusted publishing; `npm publish` is used only for the registry publishing step.
+
+Before the first CI publication, configure the npm trusted publisher for `@btmuli/html2canvas` with GitHub owner `BTMuli`, repository `html2canvas`, and workflow `publish.yml`, allowing direct publishing.
+If npm requires the package to exist before configuring its publisher, create the initial publication with maintainer credentials first. See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+
 ### Contributing ###
 
-If you wish to contribute to the project, please send the pull requests to the develop branch. Before submitting any changes, try and test that the changes work with all the support browsers. If some CSS property isn't supported or is incomplete, please create appropriate tests for it as well before submitting any code changes.
+If you wish to contribute to this fork, please send pull requests to the `dev` branch. Before submitting any changes, try and test that the changes work with all the supported browsers. If some CSS property isn't supported or is incomplete, please create appropriate tests for it as well before submitting any code changes.

@@ -1,5 +1,5 @@
 A similar PR may already be submitted!
-Please search among the [Pull request](https://github.com/niklasvh/html2canvas/pulls) before creating one.
+Please search among the [pull requests](https://github.com/BTMuli/html2canvas/pulls) before creating one.
 
 Thanks for submitting a pull request! Please provide enough information so that others can review your pull request:
 
@@ -25,7 +25,7 @@ Explain the **motivation** for making this change. What existing problem does th
 
 **Test plan (required)**
 
-Demonstrate how the issue/feature can be replicated. For most cases, simply adding an appropriate html/css template into the [reftests](https://github.com/niklasvh/html2canvas/tree/master/tests/reftests) should be sufficient. Please see other tests there for reference.
+Demonstrate how the issue/feature can be replicated. For most cases, simply adding an appropriate html/css template into the [reftests](https://github.com/BTMuli/html2canvas/tree/dev/tests/reftests) should be sufficient. Please see other tests there for reference.
 
 **Code formatting**
 

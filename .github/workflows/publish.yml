@@ -1,0 +1,42 @@
+name: Publish npm package
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+          registry-url: https://registry.npmjs.org/
+      - name: Check release version
+        run: node -e 'const { version } = require("./package.json"); if (!/^\d+\.\d+\.\d+$/.test(version) || process.env.GITHUB_REF_NAME !== "v" + version) throw new Error("Release tag must match package.json.version");'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm run lint
+      - name: Unit tests
+        run: pnpm run unittest --runInBand
+      - name: Build
+        run: pnpm run build
+      - name: Check package entry
+        run: node -e "require('node:assert/strict').equal(typeof require('.'), 'function')"
+      - name: Publish
+        run: npm publish --access public --provenance

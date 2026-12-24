@@ -2,7 +2,7 @@ import React, {Component} from 'react';
 import './example.css';
 import icon from '../images/ic_camera_alt_black_24px.svg';
 import close from '../images/ic_close_black_24px.svg';
-import html2canvas from 'html2canvas';
+import html2canvas from '@btmuli/html2canvas';
 
 class CanvasContainer extends Component {
     constructor(props) {
