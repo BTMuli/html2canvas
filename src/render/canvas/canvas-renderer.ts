@@ -26,7 +26,11 @@ import {
   parsePathForBorderDoubleOuter,
   parsePathForBorderStroke,
 } from "../border";
-import { calculateBackgroundRendering, getBackgroundValueForIndex } from "../background";
+import {
+  calculateBackgroundRendering,
+  getBackgroundValueForIndex,
+  isRenderableSize,
+} from "../background";
 import { isDimensionToken } from "../../css/syntax/parser";
 import { segmentGraphemes, TextBounds } from "../../css/layout/text";
 import { ImageElementContainer } from "../../dom/replaced-elements/image-element-container";
@@ -633,16 +637,17 @@ export class CanvasRenderer extends Renderer {
 
     const ownerDocument = this.canvas.ownerDocument ?? document;
     const canvas = ownerDocument.createElement("canvas");
-    canvas.width = Math.max(1, width);
-    canvas.height = Math.max(1, height);
+    canvas.width = Math.max(1, Math.ceil(width));
+    canvas.height = Math.max(1, Math.ceil(height));
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
     ctx.drawImage(image, 0, 0, image.width, image.height, 0, 0, width, height);
     return canvas;
   }
 
   async renderBackgroundImage(container: ElementContainer): Promise<void> {
-    let index = container.styles.backgroundImage.length - 1;
+    let index = container.styles.backgroundImage.length;
     for (const backgroundImage of container.styles.backgroundImage.slice(0).reverse()) {
+      index--;
       if (backgroundImage.type === CSSImageType.URL) {
         let image;
         const url = (backgroundImage as CSSURLImage).url;
@@ -652,12 +657,15 @@ export class CanvasRenderer extends Renderer {
           this.context.logger.error(`Error loading background-image ${url}`);
         }
 
-        if (image) {
+        const imageWidth = image?.naturalWidth || image?.width || 0;
+        const imageHeight = image?.naturalHeight || image?.height || 0;
+        if (image && isRenderableSize(imageWidth, imageHeight)) {
           const [path, x, y, width, height] = calculateBackgroundRendering(container, index, [
-            image.width,
-            image.height,
-            image.width / image.height,
+            imageWidth,
+            imageHeight,
+            imageWidth / imageHeight,
           ]);
+          if (!isRenderableSize(width, height)) continue;
           const pattern = this.ctx.createPattern(
             this.resizeImage(image, width, height),
             "repeat",
@@ -670,6 +678,7 @@ export class CanvasRenderer extends Renderer {
           null,
           null,
         ]);
+        if (!isRenderableSize(width, height)) continue;
         const [lineLength, x0, x1, y0, y1] = calculateGradientDirection(
           backgroundImage.angle,
           width,
@@ -677,8 +686,8 @@ export class CanvasRenderer extends Renderer {
         );
 
         const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
+        canvas.width = Math.max(1, Math.ceil(width));
+        canvas.height = Math.max(1, Math.ceil(height));
         const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
         const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
 
@@ -698,6 +707,7 @@ export class CanvasRenderer extends Renderer {
           null,
           null,
         ]);
+        if (!isRenderableSize(width, height)) continue;
         const position =
           backgroundImage.position.length === 0 ? [FIFTY_PERCENT] : backgroundImage.position;
         const x = getAbsoluteValue(position[0], width);
@@ -739,7 +749,6 @@ export class CanvasRenderer extends Renderer {
           }
         }
       }
-      index--;
     }
   }
 

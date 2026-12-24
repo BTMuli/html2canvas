@@ -90,7 +90,11 @@ export const calculateBackgroundRendering = (
 export const isAuto = (token: CSSValue): boolean =>
   isIdentToken(token) && token.value === BACKGROUND_SIZE.AUTO;
 
-const hasIntrinsicValue = (value: number | null): value is number => typeof value === "number";
+const hasIntrinsicValue = (value: number | null): value is number =>
+  typeof value === "number" && isFinite(value) && value > 0;
+
+export const isRenderableSize = (width: number, height: number): boolean =>
+  isFinite(width) && isFinite(height) && width > 0 && height > 0;
 
 export const calculateBackgroundSize = (
   size: BackgroundSizeInfo[],
