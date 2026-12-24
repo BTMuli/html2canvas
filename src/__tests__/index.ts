@@ -52,6 +52,15 @@ describe("html2canvas", () => {
     expect(DocumentCloner.destroy).toHaveBeenCalled();
   });
 
+  it("releases the clone when rendering rejects", async () => {
+    DocumentCloner.destroy = jest.fn().mockReturnValue(true);
+    const failure = new Error("render failed");
+    const renderer = jest.mocked(CanvasRenderer.prototype.render);
+    renderer.mockRejectedValueOnce(failure);
+    await expect(html2canvas(element)).rejects.toThrow("render failed");
+    expect(DocumentCloner.destroy).toHaveBeenCalledTimes(1);
+  });
+
   it("should have transparent background with backgroundColor: null", async () => {
     await html2canvas(element, { backgroundColor: null });
     expect(CanvasRenderer).toHaveBeenLastCalledWith(

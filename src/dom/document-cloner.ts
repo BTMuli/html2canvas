@@ -41,6 +41,7 @@ export interface WindowOptions {
 export type CloneConfigurations = CloneOptions & {
   inlineImages: boolean;
   copyStyles: boolean;
+  removeContainer?: boolean;
 };
 
 const IGNORE_ATTRIBUTE = "data-html2canvas-ignore";
@@ -72,79 +73,86 @@ export class DocumentCloner {
     ) as HTMLElement;
   }
 
-  toIFrame(ownerDocument: Document, windowSize: Bounds): Promise<HTMLIFrameElement> {
+  async toIFrame(ownerDocument: Document, windowSize: Bounds): Promise<HTMLIFrameElement> {
     const iframe: HTMLIFrameElement = createIFrameContainer(ownerDocument, windowSize);
+    let loader: ReturnType<typeof iframeLoader> | undefined;
+    try {
+      if (!iframe.contentWindow) {
+        throw new Error(`Unable to find iframe window`);
+      }
 
-    if (!iframe.contentWindow) {
-      return Promise.reject(`Unable to find iframe window`);
-    }
+      const scrollX = (ownerDocument.defaultView as Window).pageXOffset;
+      const scrollY = (ownerDocument.defaultView as Window).pageYOffset;
 
-    const scrollX = (ownerDocument.defaultView as Window).pageXOffset;
-    const scrollY = (ownerDocument.defaultView as Window).pageYOffset;
+      const cloneWindow = iframe.contentWindow;
+      const documentClone: Document = cloneWindow.document;
 
-    const cloneWindow = iframe.contentWindow;
-    const documentClone: Document = cloneWindow.document;
-
-    /* Chrome doesn't detect relative background-images assigned in inline <style> sheets when fetched through getComputedStyle
+      /* Chrome doesn't detect relative background-images assigned in inline <style> sheets when fetched through getComputedStyle
          if window url is about:blank, we can assign the url to current by writing onto the document
          */
 
-    const iframeLoad = iframeLoader(iframe).then(async () => {
-      this.scrolledElements.forEach(restoreNodeScroll);
-      if (cloneWindow) {
-        cloneWindow.scrollTo(windowSize.left, windowSize.top);
-        if (
-          /(iPad|iPhone|iPod)/g.test(navigator.userAgent) &&
-          (cloneWindow.scrollY !== windowSize.top || cloneWindow.scrollX !== windowSize.left)
-        ) {
-          this.context.logger.warn("Unable to restore scroll position for cloned document");
-          this.context.windowBounds = this.context.windowBounds.add(
-            cloneWindow.scrollX - windowSize.left,
-            cloneWindow.scrollY - windowSize.top,
-            0,
-            0,
+      loader = iframeLoader(iframe);
+      const iframeLoad = loader.promise.then(async () => {
+        this.scrolledElements.forEach(restoreNodeScroll);
+        if (cloneWindow) {
+          cloneWindow.scrollTo(windowSize.left, windowSize.top);
+          if (
+            /(iPad|iPhone|iPod)/g.test(navigator.userAgent) &&
+            (cloneWindow.scrollY !== windowSize.top || cloneWindow.scrollX !== windowSize.left)
+          ) {
+            this.context.logger.warn("Unable to restore scroll position for cloned document");
+            this.context.windowBounds = this.context.windowBounds.add(
+              cloneWindow.scrollX - windowSize.left,
+              cloneWindow.scrollY - windowSize.top,
+              0,
+              0,
+            );
+          }
+        }
+
+        const onclone = this.options.onclone;
+
+        const referenceElement = this.clonedReferenceElement;
+
+        if (typeof referenceElement === "undefined") {
+          return Promise.reject(
+            `Error finding the ${this.referenceElement.nodeName} in the cloned document`,
           );
         }
-      }
 
-      const onclone = this.options.onclone;
+        if (documentClone.fonts && documentClone.fonts.ready) {
+          await documentClone.fonts.ready;
+        }
 
-      const referenceElement = this.clonedReferenceElement;
+        if (/(AppleWebKit)/g.test(navigator.userAgent)) {
+          await imagesReady(documentClone);
+        }
 
-      if (typeof referenceElement === "undefined") {
-        return Promise.reject(
-          `Error finding the ${this.referenceElement.nodeName} in the cloned document`,
-        );
-      }
+        if (typeof onclone === "function") {
+          return Promise.resolve()
+            .then(() => onclone(documentClone, referenceElement))
+            .then(() => iframe);
+        }
 
-      if (documentClone.fonts && documentClone.fonts.ready) {
-        await documentClone.fonts.ready;
-      }
+        return iframe;
+      });
 
-      if (/(AppleWebKit)/g.test(navigator.userAgent)) {
-        await imagesReady(documentClone);
-      }
+      documentClone.open();
+      documentClone.write(`${serializeDoctype(document.doctype)}<html></html>`);
+      // Chrome scrolls the parent document for some reason after the write to the cloned window???
+      restoreOwnerScroll(this.referenceElement.ownerDocument, scrollX, scrollY);
+      documentClone.replaceChild(
+        documentClone.adoptNode(this.documentElement),
+        documentClone.documentElement,
+      );
+      documentClone.close();
 
-      if (typeof onclone === "function") {
-        return Promise.resolve()
-          .then(() => onclone(documentClone, referenceElement))
-          .then(() => iframe);
-      }
-
-      return iframe;
-    });
-
-    documentClone.open();
-    documentClone.write(`${serializeDoctype(document.doctype)}<html></html>`);
-    // Chrome scrolls the parent document for some reason after the write to the cloned window???
-    restoreOwnerScroll(this.referenceElement.ownerDocument, scrollX, scrollY);
-    documentClone.replaceChild(
-      documentClone.adoptNode(this.documentElement),
-      documentClone.documentElement,
-    );
-    documentClone.close();
-
-    return iframeLoad;
+      return await iframeLoad;
+    } catch (error) {
+      loader?.cancel();
+      if (this.options.removeContainer ?? true) DocumentCloner.destroy(iframe);
+      throw error;
+    }
   }
 
   createElementClone<T extends HTMLElement | SVGElement>(node: T): HTMLElement | SVGElement {
@@ -502,6 +510,13 @@ export class DocumentCloner {
 
   static destroy(container: HTMLIFrameElement): boolean {
     if (container.parentNode) {
+      container.onload = null;
+      try {
+        if (container.contentWindow) container.contentWindow.onload = null;
+        container.src = "about:blank";
+      } catch {
+        // The iframe may have become cross-origin; detach it regardless.
+      }
       container.parentNode.removeChild(container);
       return true;
     }
@@ -553,26 +568,41 @@ const imagesReady = (document: HTMLDocument): Promise<unknown[]> => {
   return Promise.all([].slice.call(document.images, 0).map(imageReady));
 };
 
-const iframeLoader = (iframe: HTMLIFrameElement): Promise<HTMLIFrameElement> => {
-  return new Promise((resolve, reject) => {
-    const cloneWindow = iframe.contentWindow;
-
+const iframeLoader = (iframe: HTMLIFrameElement) => {
+  const cloneWindow = iframe.contentWindow;
+  let interval: ReturnType<typeof setInterval> | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => {
+    iframe.onload = null;
+    if (cloneWindow) cloneWindow.onload = null;
+    if (interval !== undefined) clearInterval(interval);
+    if (timeout !== undefined) clearTimeout(timeout);
+  };
+  const promise = new Promise<HTMLIFrameElement>((resolve, reject) => {
     if (!cloneWindow) {
-      return reject(`No window assigned for iframe`);
+      reject(new Error("No window assigned for iframe"));
+      return;
     }
-
     const documentClone = cloneWindow.document;
-
+    timeout = setTimeout(() => {
+      cancel();
+      reject(new Error("Timed out waiting for the cloned iframe"));
+    }, 30000);
     cloneWindow.onload = iframe.onload = () => {
       cloneWindow.onload = iframe.onload = null;
-      const interval = setInterval(() => {
-        if (documentClone.body.childNodes.length > 0 && documentClone.readyState === "complete") {
-          clearInterval(interval);
+      interval = setInterval(() => {
+        if (
+          documentClone.body &&
+          documentClone.body.childNodes.length > 0 &&
+          documentClone.readyState === "complete"
+        ) {
+          cancel();
           resolve(iframe);
         }
       }, 50);
     };
   });
+  return { promise, cancel };
 };
 
 const ignoredStyleProperties = [

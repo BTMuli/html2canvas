@@ -94,6 +94,7 @@ const renderElement = async (
     ignoreElements: opts.ignoreElements,
     inlineImages: foreignObjectRendering,
     copyStyles: foreignObjectRendering,
+    removeContainer: opts.removeContainer ?? true,
   };
 
   context.logger.debug(
@@ -110,57 +111,59 @@ const renderElement = async (
 
   const container = await documentCloner.toIFrame(ownerDocument, windowBounds);
 
-  const { width, height, left, top } =
-    isBodyElement(clonedElement) || isHTMLElement(clonedElement)
-      ? parseDocumentSize(clonedElement.ownerDocument)
-      : parseBounds(context, clonedElement);
+  try {
+    const { width, height, left, top } =
+      isBodyElement(clonedElement) || isHTMLElement(clonedElement)
+        ? parseDocumentSize(clonedElement.ownerDocument)
+        : parseBounds(context, clonedElement);
 
-  const backgroundColor = parseBackgroundColor(context, clonedElement, opts.backgroundColor);
+    const backgroundColor = parseBackgroundColor(context, clonedElement, opts.backgroundColor);
 
-  const renderOptions: RenderConfigurations = {
-    canvas: opts.canvas,
-    backgroundColor,
-    scale: opts.scale ?? defaultView.devicePixelRatio ?? 1,
-    x: (opts.x ?? 0) + left,
-    y: (opts.y ?? 0) + top,
-    width: opts.width ?? Math.ceil(width),
-    height: opts.height ?? Math.ceil(height),
-  };
+    const renderOptions: RenderConfigurations = {
+      canvas: opts.canvas,
+      backgroundColor,
+      scale: opts.scale ?? defaultView.devicePixelRatio ?? 1,
+      x: (opts.x ?? 0) + left,
+      y: (opts.y ?? 0) + top,
+      width: opts.width ?? Math.ceil(width),
+      height: opts.height ?? Math.ceil(height),
+    };
 
-  let canvas;
+    let canvas;
 
-  if (foreignObjectRendering) {
-    context.logger.debug(`Document cloned, using foreign object rendering`);
-    const renderer = new ForeignObjectRenderer(context, renderOptions);
-    canvas = await renderer.render(clonedElement);
-  } else {
-    context.logger.debug(
-      `Document cloned, element located at ${left},${top} with size ${width}x${height} using computed rendering`,
-    );
+    if (foreignObjectRendering) {
+      context.logger.debug(`Document cloned, using foreign object rendering`);
+      const renderer = new ForeignObjectRenderer(context, renderOptions);
+      canvas = await renderer.render(clonedElement);
+    } else {
+      context.logger.debug(
+        `Document cloned, element located at ${left},${top} with size ${width}x${height} using computed rendering`,
+      );
 
-    context.logger.debug(`Starting DOM parsing`);
-    const root = parseTree(context, clonedElement);
+      context.logger.debug(`Starting DOM parsing`);
+      const root = parseTree(context, clonedElement);
 
-    if (backgroundColor === root.styles.backgroundColor) {
-      root.styles.backgroundColor = COLORS.TRANSPARENT;
+      if (backgroundColor === root.styles.backgroundColor) {
+        root.styles.backgroundColor = COLORS.TRANSPARENT;
+      }
+
+      context.logger.debug(
+        `Starting renderer for element at ${renderOptions.x},${renderOptions.y} with size ${renderOptions.width}x${renderOptions.height}`,
+      );
+
+      const renderer = new CanvasRenderer(context, renderOptions);
+      canvas = await renderer.render(root);
     }
 
-    context.logger.debug(
-      `Starting renderer for element at ${renderOptions.x},${renderOptions.y} with size ${renderOptions.width}x${renderOptions.height}`,
-    );
-
-    const renderer = new CanvasRenderer(context, renderOptions);
-    canvas = await renderer.render(root);
-  }
-
-  if (opts.removeContainer ?? true) {
-    if (!DocumentCloner.destroy(container)) {
-      context.logger.error(`Cannot detach cloned iframe as it is not in the DOM anymore`);
+    context.logger.debug(`Finished rendering`);
+    return canvas;
+  } finally {
+    if (opts.removeContainer ?? true) {
+      if (!DocumentCloner.destroy(container)) {
+        context.logger.error(`Cannot detach cloned iframe as it is not in the DOM anymore`);
+      }
     }
   }
-
-  context.logger.debug(`Finished rendering`);
-  return canvas;
 };
 
 const parseBackgroundColor = (
