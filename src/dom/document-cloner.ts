@@ -138,14 +138,14 @@ export class DocumentCloner {
       });
 
       documentClone.open();
-      documentClone.write(`${serializeDoctype(document.doctype)}<html></html>`);
+      while (documentClone.firstChild) documentClone.removeChild(documentClone.firstChild);
+      if (ownerDocument.doctype) {
+        documentClone.appendChild(documentClone.adoptNode(ownerDocument.doctype.cloneNode(false)));
+      }
       // Chrome scrolls the parent document for some reason after the write to the cloned window???
       restoreOwnerScroll(this.referenceElement.ownerDocument, scrollX, scrollY);
       setClonedBase(this.documentElement, ownerDocument.baseURI);
-      documentClone.replaceChild(
-        documentClone.adoptNode(this.documentElement),
-        documentClone.documentElement,
-      );
+      documentClone.appendChild(documentClone.adoptNode(this.documentElement));
       documentClone.close();
 
       return await iframeLoad;
@@ -637,32 +637,6 @@ export const copyCSSStyles = <T extends HTMLElement | SVGElement>(
     }
   }
   return target;
-};
-
-const serializeDoctype = (doctype?: DocumentType | null): string => {
-  let str = "";
-  if (doctype) {
-    str += "<!DOCTYPE ";
-    if (doctype.name) {
-      str += doctype.name;
-    }
-
-    if (doctype.internalSubset) {
-      str += doctype.internalSubset;
-    }
-
-    if (doctype.publicId) {
-      str += `"${doctype.publicId}"`;
-    }
-
-    if (doctype.systemId) {
-      str += `"${doctype.systemId}"`;
-    }
-
-    str += ">";
-  }
-
-  return str;
 };
 
 const restoreOwnerScroll = (ownerDocument: Document | null, x: number, y: number) => {
