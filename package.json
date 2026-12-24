@@ -64,7 +64,7 @@
   "main": "dist/html2canvas.js",
   "module": "dist/html2canvas.esm.js",
   "typings": "dist/types/index.d.ts",
-  "browser": "dist/html2canvas.js",
+  "browser": "dist/html2canvas.esm.js",
   "files": [
     "dist",
     "CHANGELOG.md"
