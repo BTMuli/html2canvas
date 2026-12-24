@@ -1,7 +1,7 @@
 @btmuli/html2canvas
 ===========
 
-[Repository](https://github.com/BTMuli/html2canvas) | [Upstream](https://github.com/niklasvh/html2canvas) | [Documentation](https://html2canvas.hertzen.com)
+[Repository](https://github.com/BTMuli/html2canvas) | [Upstream](https://github.com/niklasvh/html2canvas) | [Configuration](docs/configuration.md) | [CSS features](docs/features.md) | [Upstream documentation](https://html2canvas.hertzen.com)
 
 [![Gitter](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/niklasvh/html2canvas?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge)
 ![CI](https://github.com/BTMuli/html2canvas/actions/workflows/ci.yml/badge.svg?branch=dev)
@@ -58,6 +58,12 @@ The function returns a [Promise](https://developer.mozilla.org/en-US/docs/Web/Ja
     html2canvas(document.body).then(function(canvas) {
         document.body.appendChild(canvas);
     });
+
+### Troubleshooting
+
+- Missing cross-origin images: enable `useCORS` when the image server permits CORS, or configure a proxy. Allowing a tainted canvas does not make its pixels exportable.
+- Truncated or empty canvas: browser canvas size limits vary. For scrollable content, try setting `windowWidth: element.scrollWidth` and `windowHeight: element.scrollHeight`; reduce the output `scale` if the resulting canvas is too large.
+- CSS effects that look different: consult the [supported features](docs/features.md); unsupported or partially supported CSS may not match the browser's native rendering.
 
 ### Building
 

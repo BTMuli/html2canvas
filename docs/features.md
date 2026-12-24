@@ -1,7 +1,4 @@
----
-title: "Features"
-description: "Discover the different features supported by html2canvas"
----
+# Supported CSS features
 
 Below is a list of all the supported CSS properties and values.
 
@@ -23,6 +20,7 @@ Below is a list of all the supported CSS properties and values.
   - border-width
 - bottom
 - box-sizing
+- box-shadow
 - content
 - color
 - display
@@ -48,6 +46,8 @@ Below is a list of all the supported CSS properties and values.
 - max-width
 - min-height
 - min-width
+- object-fit
+- object-position
 - opacity
 - overflow
 - overflow-wrap
@@ -82,11 +82,9 @@ These CSS properties are **NOT** currently supported
 - [background-blend-mode](https://github.com/niklasvh/html2canvas/issues/966)
 - [border-image](https://github.com/niklasvh/html2canvas/issues/1287)
 - [box-decoration-break](https://github.com/niklasvh/html2canvas/issues/552)
-- [box-shadow](https://github.com/niklasvh/html2canvas/pull/1086)
 - [filter functions other than `blur()`](https://github.com/niklasvh/html2canvas/issues/493)
 - [font-variant-ligatures](https://github.com/niklasvh/html2canvas/pull/1085)
 - [mix-blend-mode](https://github.com/niklasvh/html2canvas/issues/580)
-- [object-fit](https://github.com/niklasvh/html2canvas/issues/1064)
 - [repeating-linear-gradient()](https://github.com/niklasvh/html2canvas/issues/1162)
 - [writing-mode](https://github.com/niklasvh/html2canvas/issues/1258)
 - [zoom](https://github.com/niklasvh/html2canvas/issues/732)
