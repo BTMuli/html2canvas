@@ -31,6 +31,7 @@ import { isDimensionToken } from "../../css/syntax/parser";
 import { segmentGraphemes, TextBounds } from "../../css/layout/text";
 import { ImageElementContainer } from "../../dom/replaced-elements/image-element-container";
 import { contentBox } from "../box-sizing";
+import { calculateObjectFitBounds } from "../object-fit";
 import { CanvasElementContainer } from "../../dom/replaced-elements/canvas-element-container";
 import { SVGElementContainer } from "../../dom/replaced-elements/svg-element-container";
 import { ReplacedElementContainer } from "../../dom/replaced-elements";
@@ -297,9 +298,21 @@ export class CanvasRenderer extends Renderer {
   ): void {
     if (image && container.intrinsicWidth > 0 && container.intrinsicHeight > 0) {
       const box = contentBox(container);
+      const dest = calculateObjectFitBounds(
+        container.styles.objectFit,
+        container.styles.objectPosition,
+        container.intrinsicWidth,
+        container.intrinsicHeight,
+        box.width,
+        box.height,
+      );
+      if (!dest) return;
       const path = calculatePaddingBoxPath(curves);
       this.path(path);
       this.ctx.save();
+      this.ctx.clip();
+      this.ctx.beginPath();
+      this.ctx.rect(box.left, box.top, box.width, box.height);
       this.ctx.clip();
       this.ctx.drawImage(
         image,
@@ -307,10 +320,10 @@ export class CanvasRenderer extends Renderer {
         0,
         container.intrinsicWidth,
         container.intrinsicHeight,
-        box.left,
-        box.top,
-        box.width,
-        box.height,
+        box.left + dest.left,
+        box.top + dest.top,
+        dest.width,
+        dest.height,
       );
       this.ctx.restore();
     }

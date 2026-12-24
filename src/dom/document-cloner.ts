@@ -260,8 +260,8 @@ export class DocumentCloner {
   createVideoClone(video: HTMLVideoElement): HTMLCanvasElement {
     const canvas = video.ownerDocument.createElement("canvas");
 
-    canvas.width = video.offsetWidth;
-    canvas.height = video.offsetHeight;
+    canvas.width = video.videoWidth || video.offsetWidth;
+    canvas.height = video.videoHeight || video.offsetHeight;
     const ctx = canvas.getContext("2d");
 
     try {
@@ -348,7 +348,7 @@ export class DocumentCloner {
       const counters = this.counters.parse(new CSSParsedCounterDeclaration(this.context, style));
       const before = this.resolvePseudoContent(node, clone, styleBefore, PseudoElementType.BEFORE);
 
-      if (isCustomElement(node)) {
+      if (isCustomElement(node) || isVideoElement(node)) {
         copyStyles = true;
       }
 

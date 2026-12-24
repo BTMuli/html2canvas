@@ -65,6 +65,7 @@ import { angle } from "./types/angle";
 import { image } from "./types/image";
 import { time } from "./types/time";
 import { opacity } from "./property-descriptors/opacity";
+import { objectFit } from "./property-descriptors/object-fit";
 import { textDecorationColor } from "./property-descriptors/text-decoration-color";
 import { textDecorationLine } from "./property-descriptors/text-decoration-line";
 import { isLengthPercentage, LengthPercentage, ZERO_LENGTH } from "./types/length-percentage";
@@ -131,6 +132,8 @@ export class CSSParsedDeclaration {
   marginRight: CSSValue;
   marginBottom: CSSValue;
   marginLeft: CSSValue;
+  objectFit: ReturnType<typeof objectFit.parse>;
+  objectPosition: string;
   opacity: ReturnType<typeof opacity.parse>;
   overflowX: OVERFLOW;
   overflowY: OVERFLOW;
@@ -211,6 +214,8 @@ export class CSSParsedDeclaration {
     this.marginRight = parse(context, marginRight, declaration.marginRight);
     this.marginBottom = parse(context, marginBottom, declaration.marginBottom);
     this.marginLeft = parse(context, marginLeft, declaration.marginLeft);
+    this.objectFit = parse(context, objectFit, declaration.objectFit || "fill");
+    this.objectPosition = declaration.objectPosition || "50% 50%";
     this.opacity = parse(context, opacity, declaration.opacity);
     const overflowTuple = parse(context, overflow, declaration.overflow);
     this.overflowX = overflowTuple[0];
