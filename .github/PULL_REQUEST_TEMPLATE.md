@@ -1,38 +1,19 @@
-A similar PR may already be submitted!
-Please search among the [pull requests](https://github.com/BTMuli/html2canvas/pulls) before creating one.
+## Summary
 
-Thanks for submitting a pull request! Please provide enough information so that others can review your pull request:
+<!-- Explain the problem, the change and why it is needed. Link an upstream PR or issue if relevant. -->
 
-Before opening a pull request, please make sure all the tests pass locally by running `pnpm test`.
+## Validation
 
-**Summary**
+<!-- State the exact commands and results. For rendering changes, include a focused reproduction or regression fixture and the browser(s) used. -->
 
-<!-- Summary of the PR -->
+- [ ] `pnpm run lint`
+- [ ] `pnpm run format:check`
+- [ ] `pnpm run unittest --runInBand`
+- [ ] `pnpm run build`
+- [ ] Browser rendering tests where applicable (`pnpm run karma` after the build)
 
-This PR fixes/implements the following **bugs/features**
+## Compatibility
 
-- [ ] Bug 1
-- [ ] Bug 2
-- [ ] Feature 1
-- [ ] Feature 2
-- [ ] Breaking changes
+<!-- Note API or rendering limitations, and any browser compatibility changes. -->
 
-<!-- You can skip this if you're fixing a typo or adding an app to the Showcase. -->
-
-Explain the **motivation** for making this change. What existing problem does the pull request solve?
-
-<!-- Example: When "Adding a function to do X", explain why it is necessary to have a way to do X. -->
-
-**Test plan (required)**
-
-Demonstrate how the issue/feature can be replicated. For most cases, simply adding an appropriate html/css template into the [reftests](https://github.com/BTMuli/html2canvas/tree/dev/tests/reftests) should be sufficient. Please see other tests there for reference.
-
-**Code formatting**
-
-Please make sure that code adheres to the project code formatting. Running `pnpm run format` will automatically format your code correctly.
-
-**Closing issues**
-
-<!-- Put `closes #XXXX` in your comment to auto-close the issue that your PR fixes (if such). -->
-
-Fixes #
+Target the `dev` branch. Keep changes focused and update the relevant documentation when behavior changes.

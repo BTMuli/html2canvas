@@ -1,6 +1,6 @@
 # Supported CSS features
 
-Below is a list of all the supported CSS properties and values.
+This list describes the computed Canvas renderer. Layout is measured from the browser; a listed property does not imply complete support for every CSS value or combination. The experimental SVG foreignObject renderer has a separate, browser-dependent rendering path.
 
 - backdrop-filter (`blur()` only, including `-webkit-backdrop-filter`)
 - background
@@ -22,7 +22,7 @@ Below is a list of all the supported CSS properties and values.
 - box-sizing
 - box-shadow
 - content
-- color
+- color (including modern color functions; see below)
 - display
 - filter (`blur()` only)
 - flex
@@ -47,7 +47,7 @@ Below is a list of all the supported CSS properties and values.
 - min-height
 - min-width
 - object-fit
-- object-position
+- object-position (keywords, percentages, pixel offsets and common computed calc() combinations)
 - opacity
 - overflow
 - overflow-wrap
@@ -73,11 +73,16 @@ Below is a list of all the supported CSS properties and values.
 - word-wrap
 - z-index
 
-Blur is rendered using isolated canvas layers; browsers without Canvas 2D filters use an approximate pixel-based fallback for readable canvases. Complex backdrop roots, clipped or transformed backdrop boundaries, and non-uniform transforms may differ from the browser's rendering.
+## Modern rendering details
+
+- **Color:** supports modern RGB/HSL syntax, Lab, LCH, OKLab, OKLCH and `color()` spaces (`srgb`, `srgb-linear`, `display-p3`, `display-p3-linear`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz`, `xyz-d50`, `xyz-d65`). Results are converted to 8-bit sRGB and clipped to its gamut. Browser-resolved computed colors are supported insofar as their serialized values are understood; this is not a general `color-mix()` evaluator.
+- **Blur:** foreground blur uses isolated canvas layers; backdrop blur samples already-painted content, clips to the panel border shape and leaves its foreground sharp. Browsers without Canvas 2D filters use an approximate pixel-based fallback for readable canvases. Tainted canvases may remain unblurred in the fallback. Complex backdrop roots, clipped or transformed backdrop boundaries, and non-uniform transforms may differ from native browser rendering.
+- **Object fit:** supports `fill`, `contain`, `cover`, `none` and `scale-down` for replaced elements with intrinsic dimensions.
+- **Backgrounds:** tiled images preserve their intrinsic raster detail at the requested scale; unsupported CSS gradient functions are still not rendered.
 
 ## Unsupported CSS properties
 
-These CSS properties are **NOT** currently supported
+Examples of unsupported CSS properties and functions:
 
 - [background-blend-mode](https://github.com/niklasvh/html2canvas/issues/966)
 - [border-image](https://github.com/niklasvh/html2canvas/issues/1287)

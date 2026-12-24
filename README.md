@@ -1,109 +1,82 @@
-@btmuli/html2canvas
-===========
+# @btmuli/html2canvas
 
-[Repository](https://github.com/BTMuli/html2canvas) | [Upstream](https://github.com/niklasvh/html2canvas) | [Configuration](docs/configuration.md) | [CSS features](docs/features.md) | [Upstream documentation](https://html2canvas.hertzen.com)
+[![CI](https://github.com/BTMuli/html2canvas/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/BTMuli/html2canvas/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@btmuli/html2canvas.svg)](https://www.npmjs.com/package/@btmuli/html2canvas)
 
-[![Gitter](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/niklasvh/html2canvas?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge)
-![CI](https://github.com/BTMuli/html2canvas/actions/workflows/ci.yml/badge.svg?branch=dev)
-[![NPM Downloads](https://img.shields.io/npm/dm/@btmuli/html2canvas.svg)](https://www.npmjs.org/package/@btmuli/html2canvas)
-[![NPM Version](https://img.shields.io/npm/v/@btmuli/html2canvas.svg)](https://www.npmjs.org/package/@btmuli/html2canvas)
+A maintained fork of [html2canvas](https://github.com/niklasvh/html2canvas), based on upstream 1.4.1 and versioned independently as `@btmuli/html2canvas`. The `upstream` branch preserves the original project history; development happens on `dev`.
 
-This fork is published as `@btmuli/html2canvas`. The `upstream` branch preserves upstream history; development happens on `dev`.
-The original project and copyright belong to Niklas von Hertzen and the html2canvas contributors.
+html2canvas renders a DOM element into a canvas in the browser. It is not a native screenshot API: the default renderer reconstructs the page from its computed styles and layout, so results can differ from the browser's own rendering.
 
-#### JavaScript HTML renderer
+## Highlights
 
-The script allows you to take "screenshots" of webpages or parts of it, directly on the users browser. The screenshot is based on the DOM and as such may not be 100% accurate to the real representation as it does not make an actual screenshot, but builds the screenshot based on the information available on the page.
+- CSS `filter: blur()` and `backdrop-filter: blur()`, including a software fallback when Canvas 2D filters are unavailable.
+- Modern CSS color functions, image `object-fit` and `object-position`, improved background painting, font metrics, SVG positioning and clipping.
+- Async `onclone`, safer clone cleanup and improved Trusted Types compatibility.
+- ES5-compatible UMD bundles, an ESM browser entry and TypeScript declarations.
 
-### How does it work?
+See [configuration](docs/configuration.md), [CSS support and limitations](docs/features.md) and [fork changelog](CHANGELOG.md).
 
-The script renders the current page as a canvas image, by reading the DOM and the different styles applied to the elements.
+## Installation and usage
 
-It does **not require any rendering from the server**, as the whole image is created on the **client's browser**. However, as it is heavily dependent on the browser, this library is _not suitable_ to be used in nodejs.
-It doesn't magically circumvent any browser content policy restrictions either, so rendering cross-origin content will require a [proxy](https://github.com/niklasvh/html2canvas/wiki/Proxies) to get the content to the [same origin](http://en.wikipedia.org/wiki/Same_origin_policy).
+Install the package from npm once the version is available:
 
-The script is still in a **very experimental state**, so I don't recommend using it in a production environment nor start building applications with it yet, as there will be still major changes made.
-
-### Browser compatibility
-
-The library should work fine on the following browsers (with `Promise` polyfill):
-
-- Firefox 3.5+
-- Google Chrome
-- Opera 12+
-- IE9+
-- Safari 6+
-
-As each CSS property needs to be manually built to be supported, there are a number of properties that are not yet supported.
-
-### Usage
-
-    $ pnpm add @btmuli/html2canvas
-
-```javascript
-import html2canvas from "@btmuli/html2canvas";
+```sh
+pnpm add @btmuli/html2canvas
 ```
 
-The browser bundle continues to expose `window.html2canvas`.
+```ts
+import html2canvas from "@btmuli/html2canvas";
 
-The html2canvas library utilizes `Promise`s and expects them to be available in the global context. If you wish to
-support [older browsers](http://caniuse.com/#search=promise) that do not natively support `Promise`s, please include a polyfill such as
-[es6-promise](https://github.com/jakearchibald/es6-promise) before including `html2canvas`.
+const canvas = await html2canvas(document.body, {
+  scale: 2,
+  useCORS: true,
+});
+document.body.appendChild(canvas);
+```
 
-To render an `element` with html2canvas, simply call:
-` html2canvas(element[, options]);`
+The API accepts an attached HTMLElement and optional configuration, and returns a `Promise<HTMLCanvasElement>`. It requires a browser DOM and Canvas API; it is not a Node.js screenshot renderer.
 
-The function returns a [Promise](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) containing the `<canvas>` element. Simply add a promise fulfillment handler to the promise using `then`:
+Bundlers resolve the ESM browser entry `dist/html2canvas.esm.js`. The UMD bundle `dist/html2canvas.js` and its minified version expose `window.html2canvas` when loaded as ordinary browser scripts. Type declarations are provided in `dist/types/index.d.ts`.
 
-    html2canvas(document.body).then(function(canvas) {
-        document.body.appendChild(canvas);
-    });
+## Browser compatibility
 
-### Troubleshooting
+The fork is verified with Chromium-based browsers, including Edge. ES5 syntax is preserved for the UMD bundle, but that alone does not guarantee compatibility with legacy browsers or every CSS feature. Safari and Internet Explorer were not independently verified for the initial fork release. Older environments may require a Promise polyfill and additional browser API support.
 
-- Missing cross-origin images: enable `useCORS` when the image server permits CORS, or configure a proxy. Allowing a tainted canvas does not make its pixels exportable.
-- Truncated or empty canvas: browser canvas size limits vary. For scrollable content, try setting `windowWidth: element.scrollWidth` and `windowHeight: element.scrollHeight`; reduce the output `scale` if the resulting canvas is too large.
-- CSS effects that look different: consult the [supported features](docs/features.md); unsupported or partially supported CSS may not match the browser's native rendering.
+- Cross-origin image access is governed by the browser. Use `useCORS` when the image server permits CORS, or configure a proxy. A tainted canvas cannot be exported.
+- Very large canvases can exceed browser-dependent size or memory limits. For scrollable pages, configure the viewport and capture dimensions; reduce `scale` if necessary.
+- CSS rendering is approximate. See the [supported features](docs/features.md) for known limitations.
 
-### Building
+## Development
 
-Builds are generated in `dist/` and included in the npm package.
+Use Node.js 24.8.0 (the CI version) or a compatible newer version and pnpm 12.30.1.
 
-Clone git repository:
+```sh
+git clone https://github.com/BTMuli/html2canvas.git
+cd html2canvas
+pnpm install --frozen-lockfile
+pnpm run lint
+pnpm run format:check
+pnpm run unittest --runInBand
+pnpm run build
+```
 
-    $ git clone https://github.com/BTMuli/html2canvas.git
+The build produces UMD, ESM, minified UMD and TypeScript declarations in `dist/`. The browser test runner and fixture list are generated in `build/`.
 
-Use Node.js 24.8 or newer and pnpm 12.30.1 for development. The package manager version is pinned in `package.json`.
+Browser rendering tests run separately using Karma after the build. For a locally installed Chromium browser, select the Chrome Headless launcher with `TARGET_BROWSER=Chrome_Stable` and set `CHROME_BIN` to the browser executable if needed, then run `pnpm run karma`. The tests start local fixture servers on ports 8000 and 8081.
 
-Install dependencies:
+`pnpm run prettier` formats supported source and configuration files; `pnpm run lint:fix` fixes lint violations where possible. The repository uses Husky and lint-staged for pre-commit checks. Generated files, lockfiles, test fixtures and the changelog are excluded from automatic formatting where appropriate.
 
-    $ pnpm install --frozen-lockfile
+## Publishing
 
-Build browser bundle
+The repository publishes `@btmuli/html2canvas` to the public npm registry. Versions follow the fork's own semantic versioning, not the upstream version number.
 
-    $ pnpm run build
+- `ci.yml` checks lint, formatting, unit tests, builds and packs the package on pushes and pull requests targeting `dev`.
+- `publish.yml` runs when a stable `vMAJOR.MINOR.PATCH` tag is pushed, validates that the tag matches `package.json.version`, checks and builds the package, then publishes using npm OIDC trusted publishing.
+- For the first manual publication, the maintainer must have access to the `@btmuli` npm scope and complete any npm authentication required. Configure a [trusted publisher](https://docs.npmjs.com/trusted-publishers/) for GitHub owner `BTMuli`, repository `html2canvas`, workflow `publish.yml` before relying on automated releases.
+- npm versions are immutable. A manually published version must not be published again through the tag-triggered workflow.
 
-### Formatting
+## Contributing and license
 
-- `pnpm prettier` formats source, configuration, and documentation.
-- `pnpm format:check` checks formatting without writing files.
-- `pnpm lint:check` checks code and JSON/YAML rules; `pnpm lint:fix` applies fixes.
-- The Husky pre-commit hook runs lint-staged on staged files.
+Open issues and pull requests in [this fork](https://github.com/BTMuli/html2canvas), targeting `dev`. Include reproducible rendering examples or focused regression tests where possible.
 
-Generated output, the lockfile, and rendering fixtures are excluded from formatting to preserve test inputs.
-
-### Examples
-
-For more information and examples, please visit the [homepage](https://html2canvas.hertzen.com) or try the [test console](https://html2canvas.hertzen.com/tests/).
-
-### Publishing
-
-The `publish.yml` workflow follows MuCli's version-tag publishing flow: pushing a stable `vMAJOR.MINOR.PATCH` tag installs dependencies with pnpm, checks the code, builds the package, and publishes it to npm.
-The tag must match `package.json.version`. The workflow uses Node.js 24.8.0 and npm's OIDC trusted publishing; `npm publish` is used only for the registry publishing step.
-
-Before the first CI publication, configure the npm trusted publisher for `@btmuli/html2canvas` with GitHub owner `BTMuli`, repository `html2canvas`, and workflow `publish.yml`, allowing direct publishing.
-If npm requires the package to exist before configuring its publisher, create the initial publication with maintainer credentials first. See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
-
-### Contributing
-
-If you wish to contribute to this fork, please send pull requests to the `dev` branch. Before submitting any changes, try and test that the changes work with all the supported browsers. If some CSS property isn't supported or is incomplete, please create appropriate tests for it as well before submitting any code changes.
+Released under the [MIT license](LICENSE). The original project and copyright belong to Niklas von Hertzen and the html2canvas contributors.

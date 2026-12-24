@@ -1,19 +1,22 @@
-Please make sure you are testing with the latest [release of html2canvas](https://github.com/niklasvh/html2canvas/releases).
-Old versions are not supported and issues reported for them will be closed.
+Please reproduce the issue with the latest available version of `@btmuli/html2canvas` or the current `dev` branch. This repository is a fork; upstream releases and fork releases have different version numbers.
 
-# Please follow the general troubleshooting steps first:
+## Description
 
-- [ ] You are using the latest [version](https://github.com/niklasvh/html2canvas/releases)
-- [ ] You are testing using the non-minified version of html2canvas and checked any potential issues reported in the console
+<!-- What happened, and what did you expect? -->
 
-<!-- You can erase any parts of this template not applicable to your Issue. -->
+## Reproduction
 
-### Bug reports:
+<!-- Provide a minimal HTML/CSS/JavaScript example, capture options, or a repository. Include actual and expected screenshots for rendering issues. -->
 
-Please replace this line with a brief summary of your issue **AND** if possible an example on [jsfiddle](https://jsfiddle.net/).
+## Environment
 
-### Specifications:
-
-- html2canvas version tested with:
-- Browser & version:
+- Fork version or commit:
+- Browser and version:
 - Operating system:
+- Renderer (`foreignObjectRendering` on/off):
+- Relevant console errors:
+
+## Checks
+
+- [ ] I have checked the [configuration](https://github.com/BTMuli/html2canvas/blob/dev/docs/configuration.md) and [CSS feature limitations](https://github.com/BTMuli/html2canvas/blob/dev/docs/features.md).
+- [ ] I have reproduced the issue with the non-minified build or ESM bundle.
