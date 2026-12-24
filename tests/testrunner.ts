@@ -116,6 +116,13 @@ testList
           throw new Error("Canvas is tainted");
         }
 
+        const assertCanvas = (
+          contentWindow as Window & {
+            h2cAssert?: (canvas: HTMLCanvasElement) => void | Promise<void>;
+          }
+        ).h2cAssert;
+        if (typeof assertCanvas === "function") await assertCanvas(canvas);
+
         // @ts-ignore
         if (window.__karma__) {
           return uploadResults(canvas, url);
