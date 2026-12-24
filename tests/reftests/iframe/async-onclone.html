@@ -1,0 +1,2 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Async clone callback</title><script src="../../test.js"></script><style>p{color:#fff;background:#b22}</style><script>h2cOptions = {onclone: function(doc) { return Promise.resolve().then(function() { doc.getElementById("sample").style.backgroundColor = "green"; }); }};</script></head><body><p id="sample">Original red; async clone changes to green.</p></body></html>
