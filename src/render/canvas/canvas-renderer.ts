@@ -75,7 +75,7 @@ import { PAINT_ORDER_LAYER } from "../../css/property-descriptors/paint-order";
 import { Renderer } from "../renderer";
 import { Context } from "../../core/context";
 import { DIRECTION } from "../../css/property-descriptors/direction";
-import { blurCanvas } from "../blur";
+import { filterCanvas, filterPadding, scaleFilters } from "../filter";
 import { decorationLength } from "../text-decoration";
 import { TextDecorationStyle } from "../../css/property-descriptors/text-decoration";
 
@@ -165,57 +165,60 @@ export class CanvasRenderer extends Renderer {
   async renderStack(stack: StackingContext): Promise<void> {
     const styles = stack.element.container.styles;
     if (styles.isSubtreeVisible()) {
-      if (
-        styles.filterBlur !== null &&
-        styles.filterBlur > 0 &&
-        this.canvas.width &&
-        this.canvas.height
-      ) {
-        await this.renderBlurredStack(stack, styles.filterBlur);
+      if (styles.filters.length && this.canvas.width && this.canvas.height) {
+        await this.renderFilteredStack(stack);
       } else {
         await this.renderStackContent(stack);
       }
     }
   }
 
-  private blurRadius(radius: number): number {
-    // Canvas filters operate in bitmap pixels rather than the current transform.
-    const matrix = typeof this.ctx.getTransform === "function" ? this.ctx.getTransform() : null;
-    return (
-      radius *
-      (matrix
-        ? Math.sqrt(
-            (matrix.a * matrix.a +
-              matrix.b * matrix.b +
-              matrix.c * matrix.c +
-              matrix.d * matrix.d) /
-              2,
-          )
-        : this.options.scale)
-    );
-  }
-
-  private async renderBlurredStack(stack: StackingContext, radius: number): Promise<void> {
+  private async renderFilteredStack(stack: StackingContext): Promise<void> {
+    const { container } = stack.element;
     this.applyEffects(
       stack.element.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot, true),
     );
-    const pixelRadius = this.blurRadius(radius);
-    if (!(pixelRadius > 0) || !isFinite(pixelRadius)) {
-      await this.renderStackContent(stack);
-      return;
-    }
-    // Include pixels just outside the requested crop so they can bleed into it.
+    const matrix = typeof this.ctx.getTransform === "function" ? this.ctx.getTransform() : null;
+    const filters = scaleFilters(container.styles.filters, matrix, this.options.scale);
     const padding = Math.min(
-      Math.ceil(pixelRadius * 3),
+      filterPadding(filters),
       Math.max(this.canvas.width, this.canvas.height),
     );
+    let left = -padding,
+      top = -padding;
+    let right = this.canvas.width + padding,
+      bottom = this.canvas.height + padding;
+    // Replaced images cannot paint outside their box unless they have shadows.
+    // Avoid allocating two screenshot-sized bitmaps for every small filtered icon.
+    if (
+      matrix &&
+      !container.styles.boxShadow.length &&
+      !container.styles.backdropFilters.length &&
+      (container instanceof ImageElementContainer ||
+        container instanceof CanvasElementContainer ||
+        container instanceof SVGElementContainer)
+    ) {
+      const box = this.bitmapBounds(
+        container.bounds,
+        matrix,
+        this.canvas.width,
+        this.canvas.height,
+        0,
+        padding,
+      );
+      if (box.right <= box.left || box.bottom <= box.top) return;
+      left = box.left - padding;
+      top = box.top - padding;
+      right = box.right + padding;
+      bottom = box.bottom + padding;
+    }
     const layer = document.createElement("canvas");
-    layer.width = this.canvas.width + padding * 2;
-    layer.height = this.canvas.height + padding * 2;
+    layer.width = right - left;
+    layer.height = bottom - top;
     const renderer = new CanvasRenderer(this.context, {
       ...this.options,
-      x: this.options.x - padding / this.options.scale,
-      y: this.options.y - padding / this.options.scale,
+      x: this.options.x + left / this.options.scale,
+      y: this.options.y + top / this.options.scale,
       canvas: layer,
     });
     renderer.isolationRoot = stack.element;
@@ -223,25 +226,26 @@ export class CanvasRenderer extends Renderer {
     await renderer.renderStackContent(stack);
     renderer.applyEffects([]);
 
-    const blurred = blurCanvas(layer, pixelRadius);
+    const filtered = filterCanvas(layer, filters);
     this.ctx.save();
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.ctx.drawImage(blurred, -padding, -padding);
+    this.ctx.drawImage(filtered, left, top);
     this.ctx.restore();
   }
 
-  private renderBackdropBlur(paint: ElementPaint, radius: number): void {
-    if (!this.canvas.width || !this.canvas.height) return;
-    const backdrop = paint === this.isolationRoot ? this.backdropSource : null;
-    const source = backdrop ? backdrop.canvas : this.canvas;
-    const offset = backdrop ? backdrop.offset : 0;
-    const matrix = typeof this.ctx.getTransform === "function" ? this.ctx.getTransform() : null;
+  private bitmapBounds(
+    bounds: Bounds,
+    matrix: DOMMatrix | null,
+    width: number,
+    height: number,
+    offset: number,
+    margin = 0,
+  ) {
     let left = 0,
       top = 0,
-      right = source.width,
-      bottom = source.height;
+      right = width,
+      bottom = height;
     if (matrix) {
-      const bounds = paint.container.bounds;
       const xs = [bounds.left, bounds.left + bounds.width];
       const ys = [bounds.top, bounds.top + bounds.height];
       const corners = xs.reduce<{ x: number; y: number }[]>(
@@ -254,11 +258,27 @@ export class CanvasRenderer extends Renderer {
           ),
         [],
       );
-      left = Math.max(0, Math.floor(Math.min(...corners.map((p) => p.x))));
-      top = Math.max(0, Math.floor(Math.min(...corners.map((p) => p.y))));
-      right = Math.min(source.width, Math.ceil(Math.max(...corners.map((p) => p.x))));
-      bottom = Math.min(source.height, Math.ceil(Math.max(...corners.map((p) => p.y))));
+      left = Math.max(-margin, Math.floor(Math.min(...corners.map((p) => p.x))));
+      top = Math.max(-margin, Math.floor(Math.min(...corners.map((p) => p.y))));
+      right = Math.min(width + margin, Math.ceil(Math.max(...corners.map((p) => p.x))));
+      bottom = Math.min(height + margin, Math.ceil(Math.max(...corners.map((p) => p.y))));
     }
+    return { left, top, right, bottom };
+  }
+
+  private renderBackdropFilters(paint: ElementPaint): void {
+    if (!this.canvas.width || !this.canvas.height) return;
+    const backdrop = paint === this.isolationRoot ? this.backdropSource : null;
+    const source = backdrop ? backdrop.canvas : this.canvas;
+    const offset = backdrop ? backdrop.offset : 0;
+    const matrix = typeof this.ctx.getTransform === "function" ? this.ctx.getTransform() : null;
+    const { left, top, right, bottom } = this.bitmapBounds(
+      paint.container.bounds,
+      matrix,
+      source.width,
+      source.height,
+      offset,
+    );
     const width = right - left;
     const height = bottom - top;
     if (width <= 0 || height <= 0) return;
@@ -268,15 +288,20 @@ export class CanvasRenderer extends Renderer {
     const cropContext = crop.getContext("2d");
     if (!cropContext) return;
     cropContext.drawImage(source, left, top, width, height, 0, 0, width, height);
-    const blurred = blurCanvas(crop, this.blurRadius(radius), true);
-    if (blurred === crop) return;
+    const filters = scaleFilters(
+      paint.container.styles.backdropFilters,
+      matrix,
+      this.options.scale,
+    );
+    const filtered = filterCanvas(crop, filters, true);
+    if (filtered === crop) return;
     this.ctx.save();
     this.path(calculateBorderBoxPath(paint.curves));
     this.ctx.clip();
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     // Replace the backdrop instead of drawing its alpha over itself.
     if (this.ctx.globalAlpha === 1) this.ctx.globalCompositeOperation = "copy";
-    this.ctx.drawImage(blurred, left + offset, top + offset);
+    this.ctx.drawImage(filtered, left + offset, top + offset);
     this.ctx.restore();
   }
 
@@ -1021,8 +1046,8 @@ export class CanvasRenderer extends Renderer {
   async renderNodeBackgroundAndBorders(paint: ElementPaint): Promise<void> {
     this.applyEffects(paint.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot));
     const styles = paint.container.styles;
-    if (styles.backdropBlur !== null && styles.backdropBlur > 0) {
-      this.renderBackdropBlur(paint, styles.backdropBlur);
+    if (styles.backdropFilters.length) {
+      this.renderBackdropFilters(paint);
     }
     const hasBackground = !isTransparent(styles.backgroundColor) || styles.backgroundImage.length;
 

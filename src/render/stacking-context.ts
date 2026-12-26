@@ -145,7 +145,7 @@ const parseStackTree = (
         child.styles.isPositioned() ||
         child.styles.opacity < 1 ||
         child.styles.isTransformed() ||
-        child.styles.hasBlur()
+        child.styles.hasFilters()
       ) {
         const order = child.styles.zIndex.order;
         if (order < 0) {

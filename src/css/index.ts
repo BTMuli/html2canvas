@@ -92,12 +92,12 @@ import { paintOrder } from "./property-descriptors/paint-order";
 import { webkitTextStrokeColor } from "./property-descriptors/webkit-text-stroke-color";
 import { webkitTextStrokeWidth } from "./property-descriptors/webkit-text-stroke-width";
 import { Context } from "../core/context";
-import { parseBlur } from "./property-descriptors/blur";
+import { Filter, parseFilters } from "./property-descriptors/filter";
 
 export class CSSParsedDeclaration {
   animationDuration: ReturnType<typeof duration.parse>;
-  backdropBlur: number | null;
-  filterBlur: number | null;
+  backdropFilters: Filter[];
+  filters: Filter[];
   backgroundClip: ReturnType<typeof backgroundClip.parse>;
   backgroundColor: Color;
   backgroundImage: ReturnType<typeof backgroundImage.parse>;
@@ -172,11 +172,6 @@ export class CSSParsedDeclaration {
 
   constructor(context: Context, declaration: CSSStyleDeclaration) {
     this.animationDuration = parse(context, duration, declaration.animationDuration);
-    this.filterBlur = parseBlur(declaration.filter);
-    this.backdropBlur = parseBlur(
-      declaration.getPropertyValue("backdrop-filter") ||
-        declaration.getPropertyValue("-webkit-backdrop-filter"),
-    );
     this.backgroundClip = parse(context, backgroundClip, declaration.backgroundClip);
     this.backgroundColor = parse(context, backgroundColor, declaration.backgroundColor);
     this.backgroundImage = parse(context, backgroundImage, declaration.backgroundImage);
@@ -214,6 +209,13 @@ export class CSSParsedDeclaration {
     this.borderLeftWidth = parse(context, borderLeftWidth, declaration.borderLeftWidth);
     this.boxShadow = parse(context, boxShadow, declaration.boxShadow);
     this.color = parse(context, color, declaration.color);
+    this.filters = parseFilters(context, declaration.filter, this.color);
+    this.backdropFilters = parseFilters(
+      context,
+      declaration.getPropertyValue("backdrop-filter") ||
+        declaration.getPropertyValue("-webkit-backdrop-filter"),
+      this.color,
+    );
     this.direction = parse(context, direction, declaration.direction);
     this.display = parse(context, display, declaration.display);
     this.float = parse(context, float, declaration.cssFloat);
@@ -299,8 +301,8 @@ export class CSSParsedDeclaration {
     return isTransparent(this.backgroundColor);
   }
 
-  hasBlur(): boolean {
-    return this.filterBlur !== null || this.backdropBlur !== null;
+  hasFilters(): boolean {
+    return this.filters.length > 0 || this.backdropFilters.length > 0;
   }
 
   isTransformed(): boolean {

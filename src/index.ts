@@ -143,7 +143,7 @@ const renderElement = async (
       context.logger.debug(`Starting DOM parsing`);
       const root = parseTree(context, clonedElement);
 
-      if (backgroundColor === root.styles.backgroundColor && !root.styles.hasBlur()) {
+      if (backgroundColor === root.styles.backgroundColor && !root.styles.hasFilters()) {
         root.styles.backgroundColor = COLORS.TRANSPARENT;
       }
 

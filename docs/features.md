@@ -2,7 +2,7 @@
 
 This list describes the computed Canvas renderer. Layout is measured from the browser; a listed property does not imply complete support for every CSS value or combination. The experimental SVG foreignObject renderer has a separate, browser-dependent rendering path.
 
-- backdrop-filter (`blur()` only, including `-webkit-backdrop-filter`)
+- backdrop-filter (including `-webkit-backdrop-filter`, see supported functions below)
 - background
   - background-clip (**Does not support `text`**)
   - background-color
@@ -24,7 +24,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 - content
 - color (including modern color functions; see below)
 - display
-- filter (`blur()` only)
+- filter (see supported functions below)
 - flex
 - float
 - font
@@ -76,7 +76,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 ## Modern rendering details
 
 - **Color:** supports modern RGB/HSL syntax, Lab, LCH, OKLab, OKLCH and `color()` spaces (`srgb`, `srgb-linear`, `display-p3`, `display-p3-linear`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz`, `xyz-d50`, `xyz-d65`). Results are converted to 8-bit sRGB and clipped to its gamut. Browser-resolved computed colors are supported insofar as their serialized values are understood; this is not a general `color-mix()` evaluator.
-- **Blur:** foreground blur uses isolated canvas layers; backdrop blur samples already-painted content, clips to the panel border shape and leaves its foreground sharp. Browsers without Canvas 2D filters use an approximate pixel-based fallback for readable canvases. Tainted canvases may remain unblurred in the fallback. Complex backdrop roots, clipped or transformed backdrop boundaries, and non-uniform transforms may differ from native browser rendering.
+- **Filters:** `filter` and `backdrop-filter` support `blur()`, `brightness()`, `contrast()`, `drop-shadow()`, `grayscale()`, `hue-rotate()`, `invert()`, `opacity()`, `saturate()` and `sepia()` in declaration order. Foreground filters operate on the composited element and its descendants. Backdrop filters sample already-painted content and clip it to the panel border shape. When native Canvas filters are unavailable, the renderer approximates the effects in 8-bit sRGB on readable canvases and leaves tainted layers unfiltered. Complex backdrop roots, transformed boundaries and non-uniform scaling may differ from browser rendering.
 - **Object fit:** supports `fill`, `contain`, `cover`, `none` and `scale-down` for replaced elements with intrinsic dimensions.
 - **Backgrounds:** tiled images preserve their intrinsic raster detail at the requested scale; unsupported CSS gradient functions are still not rendered.
 
@@ -87,7 +87,7 @@ Examples of unsupported CSS properties and functions:
 - [background-blend-mode](https://github.com/niklasvh/html2canvas/issues/966)
 - [border-image](https://github.com/niklasvh/html2canvas/issues/1287)
 - [box-decoration-break](https://github.com/niklasvh/html2canvas/issues/552)
-- [filter functions other than `blur()`](https://github.com/niklasvh/html2canvas/issues/493)
+- SVG filter references via `url()` in CSS filter lists
 - [font-variant-ligatures](https://github.com/niklasvh/html2canvas/pull/1085)
 - [mix-blend-mode](https://github.com/niklasvh/html2canvas/issues/580)
 - [repeating-linear-gradient()](https://github.com/niklasvh/html2canvas/issues/1162)

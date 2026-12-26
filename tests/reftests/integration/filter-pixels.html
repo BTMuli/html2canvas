@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>CSS filter pixel checks</title>
+    <script src="../../test.js"></script>
+    <style>
+      body { margin: 0; }
+      #target {
+        position: relative;
+        width: 520px;
+        height: 240px;
+        --icon-filter: brightness(0.35);
+        background: #fff;
+      }
+      .sample {
+        position: absolute;
+        width: 80px;
+        height: 50px;
+      }
+      #brightness-blur {
+        left: 10px;
+        top: 10px;
+        background: #f00;
+        filter: brightness(0.35) blur(4px);
+      }
+      #grayscale {
+        left: 110px;
+        top: 10px;
+        background: #f00;
+        filter: grayscale(1);
+      }
+      #brightness {
+        left: 210px;
+        top: 10px;
+        background: #0f0;
+        filter: brightness(75%);
+      }
+      #invert {
+        left: 310px;
+        top: 10px;
+        background: #123456;
+        filter: invert(1);
+      }
+      #order-a {
+        left: 10px;
+        top: 90px;
+        background: #f00;
+        filter: brightness(0.5) invert(1);
+      }
+      #order-b {
+        left: 110px;
+        top: 90px;
+        background: #f00;
+        filter: invert(1) brightness(0.5);
+      }
+      #group-opacity {
+        left: 210px;
+        top: 90px;
+        opacity: 0.5;
+        filter: brightness(0.5);
+        background: #000;
+      }
+      #group-opacity > div {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 20px;
+        height: 50px;
+        background: #f00;
+      }
+      #clip {
+        left: 310px;
+        top: 90px;
+        overflow: hidden;
+        background: #fff;
+      }
+      #clip > div {
+        position: absolute;
+        left: -10px;
+        top: 5px;
+        width: 80px;
+        height: 40px;
+        background: #0f0;
+        filter: brightness(0.5);
+      }
+      #drop-shadow {
+        position: absolute;
+        left: 210px;
+        top: 170px;
+        width: 40px;
+        height: 40px;
+        background: #000;
+        filter: drop-shadow(12px 0 0 #f00);
+      }
+      #backdrop {
+        position: absolute;
+        left: 20px;
+        top: 175px;
+        width: 160px;
+        height: 50px;
+        -webkit-backdrop-filter: brightness(0.5);
+        backdrop-filter: brightness(0.5);
+      }
+      #nested-clip {
+        left: 310px;
+        top: 170px;
+        width: 80px;
+        height: 50px;
+        overflow: hidden;
+      }
+      #nested-clip > div {
+        position: absolute;
+        left: 20px;
+        top: 0;
+        width: 80px;
+        height: 50px;
+        background: #00f;
+        filter: brightness(0.5) grayscale(1);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="target">
+      <div id="brightness-blur" class="sample"></div>
+      <div id="grayscale" class="sample"></div>
+      <div id="brightness" class="sample"></div>
+      <div id="invert" class="sample"></div>
+      <div id="order-a" class="sample"></div>
+      <div id="order-b" class="sample"></div>
+      <div id="group-opacity" class="sample"><div></div></div>
+      <div id="clip" class="sample"><div></div></div>
+      <div style="position:absolute;left:10px;top:170px;width:90px;height:60px;background:#000"></div>
+      <div id="backdrop"></div>
+      <svg width="40" height="40" style="position:absolute;left:420px;top:10px;filter:var(--icon-filter)">
+        <rect width="40" height="40" fill="#fff"/>
+      </svg>
+      <div id="drop-shadow"></div>
+      <div id="nested-clip" class="sample"><div></div></div>
+    </div>
+    <script>
+      window.forceElement = document.getElementById("target");
+      window.h2cOptions = { scale: 1 };
+      window.h2cAssert = function (canvas) {
+        function checkPixel(ctx, x, y, expected, label, scale, tolerance) {
+          var actual = ctx.getImageData(x * scale, y * scale, 1, 1).data;
+          for (var i = 0; i < 3; i++) {
+            if (Math.abs(actual[i] - expected[i]) > tolerance) {
+              throw new Error(label + ": expected " + expected + " got " + Array.prototype.slice.call(actual));
+            }
+          }
+        }
+        function check(canvas, scale) {
+          var ctx = canvas.getContext("2d");
+          var tolerance = 8;
+          checkPixel(ctx, 50, 35, [89, 0, 0], "brightness and blur", scale, tolerance);
+          checkPixel(ctx, 10, 35, [165, 116, 116], "brightness and blur edge", scale, 35);
+          checkPixel(ctx, 150, 35, [54, 54, 54], "grayscale", scale, tolerance);
+          checkPixel(ctx, 250, 35, [0, 191, 0], "percentage brightness", scale, tolerance);
+          checkPixel(ctx, 350, 35, [237, 203, 169], "invert", scale, tolerance);
+          checkPixel(ctx, 50, 115, [127, 255, 255], "brightness then invert", scale, tolerance);
+          checkPixel(ctx, 150, 115, [0, 127, 127], "invert then brightness", scale, tolerance);
+          checkPixel(ctx, 250, 115, [128, 128, 128], "filtered group opacity", scale, tolerance);
+          checkPixel(ctx, 220, 115, [191, 128, 128], "filtered group child opacity", scale, tolerance);
+          checkPixel(ctx, 315, 115, [0, 128, 0], "filtered child inside clip", scale, tolerance);
+          checkPixel(ctx, 305, 115, [255, 255, 255], "ancestor clip boundary", scale, tolerance);
+          checkPixel(ctx, 256, 190, [255, 0, 0], "drop shadow", scale, tolerance);
+          checkPixel(ctx, 205, 190, [255, 255, 255], "drop shadow outside source", scale, tolerance);
+          checkPixel(ctx, 350, 195, [9, 9, 9], "nested filter chain", scale, tolerance);
+          checkPixel(ctx, 395, 195, [255, 255, 255], "nested clip boundary", scale, tolerance);
+          checkPixel(ctx, 440, 30, [89, 89, 89], "themed SVG filtered once", scale, tolerance);
+          if (window.CSS && CSS.supports && (CSS.supports("backdrop-filter", "brightness(0.5)") ||
+            CSS.supports("-webkit-backdrop-filter", "brightness(0.5)"))) {
+            checkPixel(ctx, 45, 195, [0, 0, 0], "backdrop brightness over black", scale, tolerance);
+            checkPixel(ctx, 145, 195, [128, 128, 128], "backdrop brightness over white", scale, tolerance);
+          }
+        }
+        check(canvas, 1);
+        return html2canvas(window.forceElement, { scale: 2 }).then(function (scaled) {
+          check(scaled, 2);
+          var proto = CanvasRenderingContext2D.prototype;
+          var descriptor = Object.getOwnPropertyDescriptor(proto, "filter");
+          if (!descriptor || !descriptor.configurable) return;
+          Object.defineProperty(proto, "filter", { configurable: true, value: undefined, writable: true });
+          function restore() {
+            Object.defineProperty(proto, "filter", descriptor);
+          }
+          return html2canvas(window.forceElement, { scale: 1 }).then(function (fallback) {
+            check(fallback, 1);
+            return html2canvas(window.forceElement, { scale: 2 });
+          }).then(function (scaledFallback) {
+            check(scaledFallback, 2);
+          }).then(restore, function (error) {
+            restore();
+            throw error;
+          });
+        });
+      };
+    </script>
+  </body>
+</html>
