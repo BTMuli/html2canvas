@@ -2,6 +2,7 @@ import { ElementPaint, parseStackingContexts, StackingContext } from "../stackin
 import { asString, Color, isTransparent } from "../../css/types/color";
 import { ElementContainer, FLAGS } from "../../dom/element-container";
 import { BORDER_STYLE } from "../../css/property-descriptors/border-style";
+import { OVERFLOW } from "../../css/property-descriptors/overflow";
 import { CSSParsedDeclaration } from "../../css";
 import { TextContainer } from "../../dom/text-container";
 import { Path, transformPath } from "../path";
@@ -813,14 +814,28 @@ export class CanvasRenderer extends Renderer {
     }
   }
 
-  mask(paths: Path[]): void {
+  mask(paths: Path[], padding = 0): void {
     this.ctx.beginPath();
-    this.ctx.moveTo(0, 0);
-    this.ctx.lineTo(this.canvas.width, 0);
-    this.ctx.lineTo(this.canvas.width, this.canvas.height);
-    this.ctx.lineTo(0, this.canvas.height);
-    this.ctx.lineTo(0, 0);
-    this.formatPath(paths.slice(0).reverse());
+    // The enclosing rectangle is in bitmap coordinates, while paths are in
+    // document coordinates. Do not apply the screenshot crop or CSS transform
+    // to the rectangle.
+    this.ctx.save();
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.rect(
+      -padding,
+      -padding,
+      this.canvas.width + padding * 2,
+      this.canvas.height + padding * 2,
+    );
+    this.ctx.restore();
+    // Reverse each Bézier corner as well as the point order. Reversing only
+    // the array connects the wrong endpoints and creates diagonal cutouts.
+    this.formatPath(
+      paths
+        .slice(0)
+        .reverse()
+        .map((point) => (isBezierCurve(point) ? point.reverse() : point)),
+    );
     this.ctx.closePath();
   }
 
@@ -1044,7 +1059,8 @@ export class CanvasRenderer extends Renderer {
   }
 
   async renderNodeBackgroundAndBorders(paint: ElementPaint): Promise<void> {
-    this.applyEffects(paint.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot));
+    const effects = paint.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot);
+    this.applyEffects(effects);
     const styles = paint.container.styles;
     if (styles.backdropFilters.length) {
       this.renderBackdropFilters(paint);
@@ -1099,6 +1115,15 @@ export class CanvasRenderer extends Renderer {
 
       this.ctx.restore();
 
+      // Own overflow clips descendants, not the element's outer shadow.
+      // Keep ancestor overflow and clip-path effects in place.
+      const releaseOwnOverflow =
+        styles.overflowX !== OVERFLOW.VISIBLE && styles.boxShadow.some((shadow) => !shadow.inset);
+      if (releaseOwnOverflow) {
+        this.applyEffects(
+          paint.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot, true),
+        );
+      }
       styles.boxShadow
         .slice(0)
         .reverse()
@@ -1114,25 +1139,42 @@ export class CanvasRenderer extends Renderer {
             shadow.spread.number * (shadow.inset ? -2 : 2),
           );
 
+          // Canvas shadow parameters are device-space values; the path
+          // (including its offscreen mask displacement) is transformed.
+          const scale = this.options.scale;
+          const matrix =
+            typeof this.ctx.getTransform === "function" ? this.ctx.getTransform() : null;
+          const { a, b, c, d } = matrix ?? { a: scale, b: 0, c: 0, d: scale };
+          const x = shadow.offsetX.number + maskOffset;
+          const y = shadow.offsetY.number;
+          const offsetX = a * x + c * y;
+          const offsetY = b * x + d * y;
+          const blur = shadow.blur.number * Math.sqrt((a * a + b * b + c * c + d * d) / 2);
+
           if (shadow.inset) {
             this.path(borderBoxArea);
             this.ctx.clip();
-            this.mask(shadowPaintingArea);
+            // Retain enough of the mask outside the output for a cropped inset shadow.
+            this.mask(
+              shadowPaintingArea,
+              Math.ceil(Math.max(Math.abs(offsetX), Math.abs(offsetY)) + 3 * blur),
+            );
           } else {
             this.mask(borderBoxArea);
-            this.ctx.clip();
+            this.ctx.clip("evenodd");
             this.path(shadowPaintingArea);
           }
 
-          this.ctx.shadowOffsetX = shadow.offsetX.number + maskOffset;
-          this.ctx.shadowOffsetY = shadow.offsetY.number;
+          this.ctx.shadowOffsetX = offsetX;
+          this.ctx.shadowOffsetY = offsetY;
           this.ctx.shadowColor = asString(shadow.color);
-          this.ctx.shadowBlur = shadow.blur.number;
+          this.ctx.shadowBlur = blur;
           this.ctx.fillStyle = shadow.inset ? asString(shadow.color) : "rgba(0,0,0,1)";
 
-          this.ctx.fill();
+          this.ctx.fill(shadow.inset ? "evenodd" : "nonzero");
           this.ctx.restore();
         });
+      if (releaseOwnOverflow) this.applyEffects(effects);
     }
 
     let side = 0;

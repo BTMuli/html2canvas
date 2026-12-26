@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Box shadows at screenshot scales and cropped origins</title>
+  <script src="../test.js"></script>
+  <style>
+    body { margin: 0; }
+    #card {
+      position: absolute;
+      left: 430px;
+      top: 330px;
+      width: 200px;
+      height: 160px;
+      background: #ffffff;
+      border-radius: 4px;
+      box-shadow: #1f23280f 0 1px 1px 0, #1f23280f 0 1px 3px 0;
+    }
+    .sample { position: absolute; background: #ffffff; }
+    #outer { left: 20px; top: 20px; width: 50px; height: 30px; box-shadow: 8px 6px #000000; }
+    #inset { left: 100px; top: 20px; width: 60px; height: 40px; box-shadow: inset 5px 4px #ff0000; }
+    #blur { left: 20px; top: 90px; width: 50px; height: 30px; box-shadow: 0 0 8px #000000; }
+    #rotated { left: 120px; top: 90px; width: 30px; height: 30px; transform:rotate(90deg); box-shadow: 8px 0 #000000; }
+  </style>
+</head>
+<body>
+  <div id="card">
+    <div id="outer" class="sample"></div>
+    <div id="inset" class="sample"></div>
+    <div id="blur" class="sample"></div>
+    <div id="rotated" class="sample"></div>
+  </div>
+  <script>
+    window.forceElement = document.getElementById("card");
+    var padding = 15;
+    var opts = { scale: 1, backgroundColor: "#ffffff", x: -padding, y: -padding, width: 230, height: 190 };
+    window.h2cOptions = opts;
+    window.h2cAssert = function (canvas) {
+      function check(result, scale) {
+        var ctx = result.getContext("2d");
+        function pixel(x,y) {
+          return ctx.getImageData(Math.floor((x+padding)*scale),Math.floor((y+padding)*scale),1,1).data;
+        }
+        function near(x,y,want,label) {
+          var actual=pixel(x,y);
+          for(var i=0;i<4;i++)if(Math.abs(actual[i]-want[i])>3)throw new Error(label+" @"+scale+"x: "+actual);
+        }
+        function dark(x,y,max,label) {
+          var actual=pixel(x,y);
+          if(actual[0]>max || actual[1]>max || actual[2]>max || actual[3]!==255)throw new Error(label+" @"+scale+"x: "+actual);
+        }
+        dark(100,160,254,"card root shadow at cropped position");
+        near(74,36,[0,0,0,255],"outer shadow offset");
+        near(80,36,[255,255,255,255],"outside outer shadow");
+        near(102,35,[255,0,0,255],"inset shadow offset");
+        near(123,42,[255,255,255,255],"inset center");
+        dark(17,105,245,"blurred shadow");
+        near(135,125,[0,0,0,255],"rotated shadow offset");
+        near(155,105,[255,255,255,255],"outside rotated shadow");
+      }
+      check(canvas,1);
+      return html2canvas(window.forceElement,Object.assign({},opts,{scale:2.5})).then(function(scaled){
+        check(scaled,2.5);
+      });
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Asymmetric rounded cover badges with external shadows</title>
+  <script src="../test.js"></script>
+  <style>
+    body { margin: 0; }
+    #card {
+      position: absolute;
+      top: 330px;
+      left: 360px;
+      width: 368px;
+      height: 202px;
+      background: #111111;
+      border-radius: 4px;
+      box-shadow: #01040999 0 1px 1px 0, #01040999 0 1px 3px 0;
+    }
+    #cover {
+      position: relative;
+      width: 368px;
+      height: 170px;
+      overflow: hidden;
+      border-radius: 4px 4px 0 0;
+      background: #eeeeee;
+    }
+    #id {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      left: 0;
+      overflow: hidden;
+      width: 66px;
+      height: 18px;
+      backdrop-filter: blur(12px);
+      background: rgba(179, 153, 122, 0.6);
+      border-bottom-right-radius: 4px;
+      border-top-left-radius: 4px;
+      box-shadow: 1px 1px 6px #000000;
+    }
+    #bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 26px;
+      backdrop-filter: blur(20px);
+      background: #00000080;
+    }
+    #count {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 40px;
+      height: 18px;
+      background: #61afef;
+      border-top-left-radius: 12px;
+      box-shadow: -1px -1px 6px #000000;
+    }
+  </style>
+</head>
+<body>
+<div id="card"><div id="cover"><div id="bar"></div><div id="id"></div><div id="count"></div></div></div>
+<script>
+  window.forceElement = document.getElementById("card");
+  var padding=15;
+  var options={scale:1,backgroundColor:"#202020",x:-padding,y:-padding,width:398,height:232};
+  window.h2cOptions=options;
+  window.h2cAssert=function(canvas){
+    function check(result,scale) {
+      var ctx=result.getContext("2d");
+      function read(x,y){return ctx.getImageData(Math.floor((x+padding)*scale),Math.floor((y+padding)*scale),1,1).data;}
+      function pixel(x,y,want,label,tolerance){
+        var actual=read(x,y);
+        for(var i=0;i<4;i++)if(Math.abs(actual[i]-want[i])>(tolerance||3))throw new Error(label+" ("+x+","+y+") @"+scale+"x: expected "+want+", actual "+actual);
+      }
+      var id=[203,187,168,255], blue=[97,175,239,255];
+      [[6,3],[60,4],[62,13],[4,14],[33,9],[55,15]].forEach(function(p){pixel(p[0],p[1],id,"ID interior",8);});
+      [[336,159],[331,166],[345,154],[363,155],[365,165],[351,162]].forEach(function(p){pixel(p[0],p[1],blue,"count interior");});
+      var outer=read(68,8);
+      if(outer[0]>=232)throw new Error("ID shadow must extend beyond its own overflow clip @"+scale+"x: "+outer);
+      var countOuter=read(350,150);
+      if(countOuter[0]>=115)throw new Error("count shadow outside @"+scale+"x: "+countOuter);
+      pixel(380,100,[32,32,32,255],"outer cover clip");
+      pixel(100,198,[17,17,17,255],"card bottom interior");
+      pixel(4,185,[17,17,17,255],"card left interior");
+    }
+    check(canvas,1);
+    return html2canvas(window.forceElement,Object.assign({},options,{scale:2.5})).then(function(result){check(result,2.5);});
+  };
+</script>
+</body>
+</html>
