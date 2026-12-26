@@ -6,6 +6,7 @@ import { TokenType } from "../../css/syntax/tokenizer";
 import { LengthPercentageTuple } from "../../css/types/length-percentage";
 import { Bounds } from "../../css/layout/bounds";
 import { Context } from "../../core/context";
+import { Color } from "../../css/types/color";
 
 const CHECKBOX_BORDER_RADIUS: LengthPercentageTuple = [
   {
@@ -55,9 +56,20 @@ export const RADIO = "radio";
 export const PASSWORD = "password";
 export const INPUT_COLOR = 0x2a2a2aff;
 
+// Select the higher-contrast tick for light and dark accent backgrounds.
+const checkmarkColor = (accent: Color): Color => {
+  const channel = (shift: number): number => {
+    const value = ((accent >>> shift) & 255) / 255;
+    return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+  };
+  const luminance = 0.2126 * channel(24) + 0.7152 * channel(16) + 0.0722 * channel(8);
+  return luminance > 0.179 ? 0x000000ff : 0xffffffff;
+};
+
 export class InputElementContainer extends ElementContainer {
   readonly type: string;
   readonly checked: boolean;
+  readonly markColor: Color;
   readonly value: string;
 
   constructor(context: Context, input: HTMLInputElement) {
@@ -65,14 +77,18 @@ export class InputElementContainer extends ElementContainer {
     this.type = input.type.toLowerCase();
     this.checked = input.checked;
     this.value = getInputValue(input);
+    const accent = this.checked && !input.disabled ? this.styles.accentColor : null;
+    this.markColor =
+      accent === null ? INPUT_COLOR : this.type === RADIO ? accent : checkmarkColor(accent);
 
     if (this.type === CHECKBOX || this.type === RADIO) {
-      this.styles.backgroundColor = 0xdededeff;
+      this.styles.backgroundColor =
+        accent === null ? 0xdededeff : this.type === CHECKBOX ? accent : 0xffffffff;
       this.styles.borderTopColor =
         this.styles.borderRightColor =
         this.styles.borderBottomColor =
         this.styles.borderLeftColor =
-          0xa5a5a5ff;
+          accent ?? 0xa5a5a5ff;
       this.styles.borderTopWidth =
         this.styles.borderRightWidth =
         this.styles.borderBottomWidth =

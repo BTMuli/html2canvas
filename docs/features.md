@@ -2,6 +2,7 @@
 
 This list describes the computed Canvas renderer. Layout is measured from the browser; a listed property does not imply complete support for every CSS value or combination. The experimental SVG foreignObject renderer has a separate, browser-dependent rendering path.
 
+- accent-color (checked, enabled checkboxes and radio buttons)
 - backdrop-filter (including `-webkit-backdrop-filter`, see supported functions below)
 - background
   - background-clip (**Does not support `text`**)

@@ -97,6 +97,7 @@ import { Context } from "../core/context";
 import { Filter, parseFilters } from "./property-descriptors/filter";
 
 export class CSSParsedDeclaration {
+  accentColor: Color | null;
   animationDuration: ReturnType<typeof duration.parse>;
   backdropFilters: Filter[];
   filters: Filter[];
@@ -184,6 +185,10 @@ export class CSSParsedDeclaration {
   zIndex: ReturnType<typeof zIndex.parse>;
 
   constructor(context: Context, declaration: CSSStyleDeclaration) {
+    this.accentColor =
+      declaration.accentColor && declaration.accentColor !== "auto"
+        ? parse(context, color, declaration.accentColor)
+        : null;
     this.animationDuration = parse(context, duration, declaration.animationDuration);
     this.backgroundClip = parse(context, backgroundClip, declaration.backgroundClip);
     this.backgroundColor = parse(context, backgroundColor, declaration.backgroundColor);

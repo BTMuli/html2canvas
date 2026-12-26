@@ -63,7 +63,6 @@ import { LIST_STYLE_TYPE } from "../../css/property-descriptors/list-style-type"
 import { computeLineHeight } from "../../css/property-descriptors/line-height";
 import {
   CHECKBOX,
-  INPUT_COLOR,
   InputElementContainer,
   RADIO,
 } from "../../dom/replaced-elements/input-element-container";
@@ -661,7 +660,7 @@ export class CanvasRenderer extends Renderer {
             new Vector(container.bounds.left + size * 0.39363, container.bounds.top + size * 0.79),
           ]);
 
-          this.ctx.fillStyle = asString(INPUT_COLOR);
+          this.ctx.fillStyle = asString(container.markColor);
           this.ctx.fill();
           this.ctx.restore();
         }
@@ -677,7 +676,7 @@ export class CanvasRenderer extends Renderer {
             Math.PI * 2,
             true,
           );
-          this.ctx.fillStyle = asString(INPUT_COLOR);
+          this.ctx.fillStyle = asString(container.markColor);
           this.ctx.fill();
           this.ctx.restore();
         }
