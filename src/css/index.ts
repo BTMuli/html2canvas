@@ -132,6 +132,7 @@ export class CSSParsedDeclaration {
   fontSize: LengthPercentage;
   fontStyle: ReturnType<typeof fontStyle.parse>;
   fontVariant: ReturnType<typeof fontVariant.parse>;
+  fontVariantNumeric: string;
   fontWeight: ReturnType<typeof fontWeight.parse>;
   letterSpacing: ReturnType<typeof letterSpacing.parse>;
   lineBreak: ReturnType<typeof lineBreak.parse>;
@@ -230,6 +231,7 @@ export class CSSParsedDeclaration {
     this.fontSize = parse(context, fontSize, declaration.fontSize);
     this.fontStyle = parse(context, fontStyle, declaration.fontStyle);
     this.fontVariant = parse(context, fontVariant, declaration.fontVariant);
+    this.fontVariantNumeric = declaration.fontVariantNumeric || "normal";
     this.fontWeight = parse(context, fontWeight, declaration.fontWeight);
     this.letterSpacing = parse(context, letterSpacing, declaration.letterSpacing);
     this.lineBreak = parse(context, lineBreak, declaration.lineBreak);

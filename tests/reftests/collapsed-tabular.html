@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tabular numerals</title>
+  <script src="../test.js"></script>
+  <style>
+    body { margin: 0; }
+    #target { background: white; width: 440px; padding: 10px; }
+    .digits { font: 36px/52px Constantia, Candara, Arial, sans-serif; color: black; }
+    #tabular { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+<div id="target">
+  <div class="digits">111111222222</div>
+  <div class="digits" id="tabular">111111222222</div>
+  <div class="digits">111111222222</div>
+</div>
+<script>
+  window.forceElement = document.getElementById("target");
+  window.h2cOptions = {scale: 1};
+  window.h2cAssert = function (canvas) {
+    function check(result, scale) {
+      var ctx = result.getContext("2d"), root = window.forceElement.getBoundingClientRect();
+      var rows = document.querySelectorAll(".digits");
+      function end(row) {
+        var box = row.getBoundingClientRect(), w = Math.floor(box.width * scale);
+        var data = ctx.getImageData((box.left-root.left)*scale, (box.top-root.top)*scale, w, box.height*scale).data;
+        var max = 0;
+        for (var i=0; i<data.length; i+=4) if (data[i]<128) max=Math.max(max,(i/4)%w);
+        return max / scale;
+      }
+      function width(row) {
+        var range = document.createRange();
+        range.selectNodeContents(row);
+        return range.getBoundingClientRect().width;
+      }
+      var delta = width(rows[1]) - width(rows[0]);
+      if (Math.abs(end(rows[0]) - end(rows[2])) > 1) throw new Error("numeric style leaked");
+      if (Math.abs(delta) > 5 && Math.abs(end(rows[1]) - end(rows[0]) - delta) > 4) {
+        throw new Error("numeric advances @" + scale + "x: got " + (end(rows[1])-end(rows[0])) + ", expected " + delta);
+      }
+      if (result.parentNode || result.style.fontVariantNumeric) throw new Error("temporary canvas style leaked");
+    }
+    check(canvas, 1);
+    return html2canvas(window.forceElement, {scale: 2}).then(function (result) { check(result, 2); });
+  };
+</script>
+</body>
+</html>

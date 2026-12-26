@@ -77,6 +77,7 @@ import { Renderer } from "../renderer";
 import { Context } from "../../core/context";
 import { DIRECTION } from "../../css/property-descriptors/direction";
 import { filterCanvas, filterPadding, scaleFilters } from "../filter";
+import { setCanvasFont } from "./font";
 import { decorationLength } from "../text-decoration";
 import { TextDecorationStyle } from "../../css/property-descriptors/text-decoration";
 
@@ -349,7 +350,8 @@ export class CanvasRenderer extends Renderer {
   async renderTextNode(text: TextContainer, styles: CSSParsedDeclaration): Promise<void> {
     const [font] = this.createFontStyle(styles);
 
-    this.ctx.font = font;
+    this.ctx.save();
+    setCanvasFont(this.ctx, font, styles.fontVariantNumeric);
 
     this.ctx.direction = styles.direction === DIRECTION.RTL ? "rtl" : "ltr";
     this.ctx.textAlign = "left";
@@ -401,6 +403,7 @@ export class CanvasRenderer extends Renderer {
       });
     });
     this.renderTextDecorations(text, styles, baseline, middle);
+    this.ctx.restore();
   }
 
   private renderTextDecorations(
@@ -675,7 +678,8 @@ export class CanvasRenderer extends Renderer {
       const [font] = this.createFontStyle(styles);
       const { baseline } = this.fontMetrics.getMetrics(font);
 
-      this.ctx.font = font;
+      this.ctx.save();
+      setCanvasFont(this.ctx, font, styles.fontVariantNumeric);
       this.ctx.fillStyle = asString(styles.color);
 
       this.ctx.textBaseline = "alphabetic";
@@ -696,7 +700,6 @@ export class CanvasRenderer extends Renderer {
 
       const textBounds = bounds.add(x, 0, 0, -bounds.height / 2 + 1);
 
-      this.ctx.save();
       this.path([
         new Vector(bounds.left, bounds.top),
         new Vector(bounds.left + bounds.width, bounds.top),
@@ -711,8 +714,6 @@ export class CanvasRenderer extends Renderer {
         baseline,
       );
       this.ctx.restore();
-      this.ctx.textBaseline = "alphabetic";
-      this.ctx.textAlign = "left";
     }
 
     if (contains(container.styles.display, DISPLAY.LIST_ITEM)) {
@@ -735,7 +736,8 @@ export class CanvasRenderer extends Renderer {
       } else if (paint.listValue && container.styles.listStyleType !== LIST_STYLE_TYPE.NONE) {
         const [font] = this.createFontStyle(styles);
 
-        this.ctx.font = font;
+        this.ctx.save();
+        setCanvasFont(this.ctx, font, styles.fontVariantNumeric);
         this.ctx.fillStyle = asString(styles.color);
 
         this.ctx.textBaseline = "middle";
@@ -753,8 +755,7 @@ export class CanvasRenderer extends Renderer {
           styles.letterSpacing,
           computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 2,
         );
-        this.ctx.textBaseline = "bottom";
-        this.ctx.textAlign = "left";
+        this.ctx.restore();
       }
     }
   }
