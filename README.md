@@ -9,9 +9,12 @@ html2canvas renders a DOM element into a canvas in the browser. It is not a nati
 
 ## Highlights
 
+These highlights describe the `dev` branch and may include features that are still awaiting release.
+
 - Ordered CSS `filter` and `backdrop-filter` functions, including color adjustments, blur and drop shadows, with a software fallback for readable canvases.
-- CSS `clip-path: polygon()` and `inset()`, gradient masks, isolated stacking contexts and individual 2D rotation.
-- Single-line and multi-line ellipses, tabular numerals, outlines, collapsed table borders and accented form controls.
+- [Clipping and compositing](docs/features.md#clipping-and-compositing) with `polygon()`, rounded `inset()`, gradient masks, `isolation: isolate` and individual 2D `rotate`.
+- [Text rendering](docs/features.md#text-rendering) with single-line ellipses, `-webkit-line-clamp`, `tabular-nums` and styled underlines.
+- [Outlines, tables and controls](docs/features.md#outlines-tables-and-controls) with positive and negative `outline-offset`, collapsed borders and `accent-color` for checkboxes and radio buttons.
 - Modern CSS colors and nested `color-mix()` in sRGB, linear sRGB and OKLab, image `object-fit` and `object-position`, improved background painting, font metrics, SVG positioning and clipping.
 - Async `onclone`, safer clone cleanup and improved Trusted Types compatibility.
 - ES5-compatible UMD bundles, an ESM browser entry and TypeScript declarations.
@@ -20,7 +23,7 @@ See [configuration](docs/configuration.md), [CSS support and limitations](docs/f
 
 ## Installation and usage
 
-Install the package from npm once the version is available:
+To try unreleased changes, [build the fork locally](#development). To install the published package from npm, run the following command.
 
 ```sh
 pnpm add @btmuli/html2canvas
@@ -53,7 +56,7 @@ The fork is verified with Chromium-based browsers, including Edge. ES5 syntax is
 Use Node.js 24.8.0 (the CI version) or a compatible newer version and pnpm 12.30.1.
 
 ```sh
-git clone https://github.com/BTMuli/html2canvas.git
+git clone --branch dev https://github.com/BTMuli/html2canvas.git
 cd html2canvas
 pnpm install --frozen-lockfile
 pnpm run lint

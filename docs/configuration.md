@@ -28,4 +28,22 @@
 
 Use the `data-html2canvas-ignore` attribute to exclude an element and its descendants from the cloned rendering tree.
 
+## Capturing an outer outline
+
+When you capture an element other than the document root or body, the default capture area follows its border box. An outer outline can extend beyond it. Capture a wrapper with enough padding or expand the capture area using `x`, `y`, `width` and `height`. Increasing `scale` only changes pixel density.
+
+For an untransformed element with `outline: 2px solid blue` and `outline-offset: 3px`, allow 5 CSS pixels on each side.
+
+```ts
+const padding = 5;
+const { width, height } = element.getBoundingClientRect();
+const canvas = await html2canvas(element, {
+  x: -padding,
+  y: -padding,
+  width: Math.ceil(width) + 2 * padding,
+  height: Math.ceil(height) + 2 * padding,
+  backgroundColor: null,
+});
+```
+
 See [CSS support and limitations](features.md) for renderer-specific behavior.

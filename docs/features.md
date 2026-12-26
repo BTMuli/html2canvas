@@ -1,6 +1,8 @@
 # Supported CSS features
 
-This list describes the computed Canvas renderer. Layout is measured from the browser; a listed property does not imply complete support for every CSS value or combination. The experimental SVG foreignObject renderer has a separate, browser-dependent rendering path.
+This guide covers the default Canvas renderer on `dev`, including changes since the latest [release](../CHANGELOG.md). The renderer measures layout in the browser and supports a subset of CSS values and combinations. The experimental `foreignObjectRendering` option uses a separate, browser-dependent rendering path.
+
+## Property index
 
 - accent-color (checked, enabled checkboxes and radio buttons)
 - backdrop-filter (including `-webkit-backdrop-filter`, see supported functions below)
@@ -42,7 +44,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 - left
 - letter-spacing
 - line-break
-- -webkit-line-clamp (horizontal, vertically oriented WebKit boxes)
+- `-webkit-line-clamp` (horizontal text with `-webkit-box-orient: vertical`)
 - list-style
   - list-style-image
   - list-style-position
@@ -69,30 +71,68 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 - text-decoration
   - text-decoration-color
   - text-decoration-line
-  - text-decoration-style (**Only supports `solid`**)
+  - text-decoration-style (`solid`, `double`, `dotted`, `dashed` and `wavy`)
+  - text-decoration-thickness
 - text-overflow (horizontal single-line `ellipsis`)
 - text-shadow
 - text-transform
+- text-underline-offset
+- text-underline-position (`under`)
 - top
 - transform (**Limited support**)
 - visibility
 - white-space
 - width
-- webkit-text-stroke
+- `-webkit-text-stroke`
 - word-break
 - word-spacing
 - word-wrap
 - z-index
 
-## Modern rendering details
+## Text rendering
 
-- **Text overflow:** horizontal `text-overflow: ellipsis` supports single-line left-to-right and right-to-left text. For `-webkit-line-clamp`, the renderer measures the last visible line and reserves space for an ellipsis only when more lines follow. Both paths shorten the cloned document at grapheme or inline-box boundaries. Vertical writing and complex layouts with nested blocks, floats or positioned children fall back to clipping.
-- **Tabular figures:** the renderer sets the canvas's numeric font variant while resolving its font. Chromium uses the font's OpenType features for the actual glyphs and advances. Engines that ignore this style on canvas use their default digits.
-- **Collapsed borders:** shared table edges are resolved along the browser's cell grid, including spanning cells, competing widths, line styles and hidden edges. Complex intersections and independently positioned or transformed rows can differ from native tables.
-- **Masks:** a single gradient uses the border box and masks the filtered element and its descendants together. Image URLs, multiple layers, luminance masks and custom mask sizing, positioning or repetition are outside this implementation.
-- **Inset clipping:** `inset()` accepts one to four offsets and optional `round` radii, including separate horizontal and vertical radii. An empty inset such as `inset(50%)` hides the entire subtree.
+For a single horizontal line, `text-overflow: ellipsis` supports both left-to-right and right-to-left text. To truncate a paragraph after two lines, use the WebKit box properties together.
 
-- **Polygon clipping:** `polygon()` clips the element and its descendants, including pseudo-elements. Both `nonzero` and `evenodd` fill rules are supported. Both shapes accept computed pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. Other shapes and SVG clip references are ignored.
+```css
+.summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+```
+
+The renderer adds an ellipsis only when more text follows the last visible line. It shortens text in the cloned document at grapheme or inline-box boundaries. Vertical writing, nested blocks, floats and positioned children can fall back to clipping. See the [line clamp examples](../tests/reftests/line-clamp.html).
+
+**Tabular figures.** With `font-variant-numeric: tabular-nums`, the renderer requests the font's OpenType tabular digits when setting the canvas font. If the browser or font lacks support, digits retain their default widths.
+
+**Text decorations.** The renderer accepts lengths and percentages for `text-decoration-thickness` and `text-underline-offset`. It treats `from-font` thickness as `auto` because Canvas does not expose the font's underline metrics.
+
+## Clipping and compositing
+
+**Clipping.** Both supported `clip-path` shapes clip the element, its descendants and pseudo-elements.
+
+- `inset()` accepts one to four offsets and optional `round` radii. For example, `inset(10% 4px round 12px / 6px)` uses elliptical corners. An empty inset such as `inset(50%)` hides the entire subtree.
+- `polygon()` supports the `nonzero` and `evenodd` fill rules.
+
+Both shapes accept pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. Other shapes and SVG clip references are ignored.
+
+**Masks.** A single `mask-image` gradient, such as `linear-gradient(to right, transparent, black)`, uses the border box. The renderer applies its alpha once to the filtered element and its descendants together. It supports linear and radial gradients. Image URLs, multiple layers, luminance masks and custom mask sizing, positioning or repetition are unsupported.
+
+**Stacking.** With `isolation: isolate`, descendants with negative `z-index` paint above the isolated element's background and stay inside its stacking context. `mix-blend-mode` remains unsupported.
+
+**Rotation.** The renderer combines `rotate: 30deg` or `rotate: z 30deg` with `transform` around `transform-origin`. It supports 2D rotation only. See the [combined rendering examples](../tests/reftests/composited-css.html).
+
+## Outlines, tables and controls
+
+**Outlines.** Positive `outline-offset` leaves a gap outside the border. Negative values move the outline inward. The renderer approximates `auto` with a solid line. A `double` outline also renders as solid if it is thinner than 3 CSS pixels. Rounded outlines require Canvas `roundRect()`. When capturing the outlined element directly, [expand the capture area](configuration.md#capturing-an-outer-outline) to include the outer stroke.
+
+**Tables.** With `border-collapse: collapse`, the renderer resolves each shared edge once, including segments along cells with `rowspan` or `colspan`. A `hidden` border suppresses the segment. Otherwise, width, line style, box type and document order determine which border wins. Complex intersections and independently positioned or transformed rows can differ from native tables. See the [table and tabular figures examples](../tests/reftests/collapsed-tabular.html).
+
+**Form controls.** An explicit `accent-color` colors the fill of a checked checkbox or the ring and dot of a selected radio button. Disabled controls, unchecked controls and `accent-color: auto` use the renderer's default colors.
+
+## Colors, filters and images
+
 - **Color:** supports modern RGB/HSL syntax, Lab, LCH, OKLab, OKLCH and `color()` spaces (`srgb`, `srgb-linear`, `display-p3`, `display-p3-linear`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz`, `xyz-d50`, `xyz-d65`). Results are converted to 8-bit sRGB and clipped to its gamut.
 - **Color mixing:** the parser handles two-color `color-mix()` expressions in `srgb`, `srgb-linear` and `oklab`, including nested mixes, percentage weights and premultiplied alpha. For example, `color-mix(in srgb, red 30%, transparent)` preserves red at 30% opacity. CSS declarations use the browser's computed styles. A `color-mix()` passed as the `backgroundColor` option is resolved in the cloned element's context first. Custom properties, `currentColor`, calculated weights and other interpolation methods require browser support and a supported computed color format.
 - **Filters:** `filter` and `backdrop-filter` support `blur()`, `brightness()`, `contrast()`, `drop-shadow()`, `grayscale()`, `hue-rotate()`, `invert()`, `opacity()`, `saturate()` and `sepia()` in declaration order. Foreground filters operate on the composited element and its descendants. Backdrop filters sample already-painted content and clip it to the panel border shape. When native Canvas filters are unavailable, the renderer approximates the effects in 8-bit sRGB on readable canvases and leaves tainted layers unfiltered. Complex backdrop roots, transformed boundaries and non-uniform scaling may differ from browser rendering.
