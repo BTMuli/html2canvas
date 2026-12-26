@@ -78,6 +78,7 @@ import { Context } from "../../core/context";
 import { DIRECTION } from "../../css/property-descriptors/direction";
 import { filterCanvas, filterPadding, scaleFilters } from "../filter";
 import { applyGradientMask } from "./gradient-mask";
+import { drawOutline } from "./outline";
 import { setCanvasFont } from "./font";
 import { drawCollapsedBorders } from "../collapsed-borders";
 import { decorationLength } from "../text-decoration";
@@ -201,6 +202,7 @@ export class CanvasRenderer extends Renderer {
       !container.styles.backdropFilters.length &&
       (maskImage ||
         (!container.styles.boxShadow.length &&
+          !container.styles.outlineWidth &&
           (container instanceof ImageElementContainer ||
             container instanceof CanvasElementContainer ||
             container instanceof SVGElementContainer)))
@@ -824,6 +826,28 @@ export class CanvasRenderer extends Renderer {
     // order (smallest first) then tree order.
     for (const child of stack.positiveZIndex) {
       await this.renderStack(child);
+    }
+
+    // Paint outlines over descendant backgrounds, retaining ancestor clips
+    // and the element's clip-path but not its own overflow clip.
+    for (const child of stack.nonInlineLevel) this.renderOutline(child);
+    for (const child of stack.inlineLevel) this.renderOutline(child);
+    this.renderOutline(stack.element);
+  }
+
+  private renderOutline(paint: ElementPaint): void {
+    const { styles } = paint.container;
+    if (
+      styles.outlineWidth > 0 &&
+      styles.outlineStyle !== "none" &&
+      styles.outlineStyle !== "hidden" &&
+      !isTransparent(styles.outlineColor) &&
+      styles.isVisible()
+    ) {
+      this.applyEffects(
+        paint.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot, true),
+      );
+      drawOutline(this.ctx, paint.container);
     }
   }
 

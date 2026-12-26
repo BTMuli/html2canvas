@@ -55,6 +55,8 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 - object-fit
 - object-position (keywords, percentages, pixel offsets and common computed calc() combinations)
 - opacity
+- outline (solid, double, dashed and dotted, with `auto` approximated as solid)
+- outline-offset
 - overflow
 - overflow-wrap
 - padding

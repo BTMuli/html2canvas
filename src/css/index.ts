@@ -152,6 +152,10 @@ export class CSSParsedDeclaration {
   objectFit: ReturnType<typeof objectFit.parse>;
   objectPosition: string;
   opacity: ReturnType<typeof opacity.parse>;
+  outlineColor: Color;
+  outlineOffset: number;
+  outlineStyle: string;
+  outlineWidth: number;
   overflowX: OVERFLOW;
   overflowY: OVERFLOW;
   overflowWrap: ReturnType<typeof overflowWrap.parse>;
@@ -260,6 +264,13 @@ export class CSSParsedDeclaration {
     this.objectFit = parse(context, objectFit, declaration.objectFit || "fill");
     this.objectPosition = declaration.objectPosition || "50% 50%";
     this.opacity = parse(context, opacity, declaration.opacity);
+    this.outlineStyle = declaration.outlineStyle || "none";
+    this.outlineWidth = parseFloat(declaration.outlineWidth) || 0;
+    this.outlineOffset = parseFloat(declaration.outlineOffset) || 0;
+    this.outlineColor =
+      this.outlineWidth && declaration.outlineColor
+        ? parse(context, color, declaration.outlineColor)
+        : this.color;
     const overflowTuple = parse(context, overflow, declaration.overflow);
     this.overflowX = overflowTuple[0];
     this.overflowY = overflowTuple[overflowTuple.length > 1 ? 1 : 0];
