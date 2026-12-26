@@ -9,6 +9,7 @@ export const enum BORDER_STYLE {
   DASHED = 2,
   DOTTED = 3,
   DOUBLE = 4,
+  HIDDEN = 5,
 }
 
 const borderStyleForSide = (side: string): IPropertyIdentValueDescriptor<BORDER_STYLE> => ({
@@ -20,6 +21,8 @@ const borderStyleForSide = (side: string): IPropertyIdentValueDescriptor<BORDER_
     switch (style) {
       case "none":
         return BORDER_STYLE.NONE;
+      case "hidden":
+        return BORDER_STYLE.HIDDEN;
       case "dashed":
         return BORDER_STYLE.DASHED;
       case "dotted":

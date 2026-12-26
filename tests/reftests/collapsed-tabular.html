@@ -2,17 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Tabular numerals</title>
+  <title>Collapsed borders and tabular numerals</title>
   <script src="../test.js"></script>
   <style>
     body { margin: 0; }
     #target { background: white; width: 440px; padding: 10px; }
+    table { border-collapse: collapse; border: 2px solid black; }
+    td { background: white; width: 80px; height: 28px; padding: 0; border: 4px solid red; }
+    #winner { border-left: 6px solid blue; }
+    #hidden { border-left: hidden; }
     .digits { font: 36px/52px Constantia, Candara, Arial, sans-serif; color: black; }
     #tabular { font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
 <div id="target">
+  <table>
+    <tr><td id="first"></td><td id="winner"></td></tr>
+    <tr><td id="second"></td><td id="hidden"></td></tr>
+  </table>
   <div class="digits">111111222222</div>
   <div class="digits" id="tabular">111111222222</div>
   <div class="digits">111111222222</div>
@@ -23,6 +31,24 @@
   window.h2cAssert = function (canvas) {
     function check(result, scale) {
       var ctx = result.getContext("2d"), root = window.forceElement.getBoundingClientRect();
+      function pixel(label, x, y, expected) {
+        var actual = ctx.getImageData(Math.floor((x-root.left)*scale), Math.floor((y-root.top)*scale), 1, 1).data;
+        if (expected.some(function (v, i) { return Math.abs(actual[i]-v) > 4; })) {
+          throw new Error(label + " @" + scale + "x: " + actual + " expected " + expected);
+        }
+      }
+      var cell = document.getElementById("first").getBoundingClientRect();
+      var second = document.getElementById("second").getBoundingClientRect();
+      var red = [255,0,0], white = [255,255,255], blue = [0,0,255];
+      pixel("shared edge left", cell.right - 2, cell.top + 10, blue);
+      pixel("shared edge right", cell.right + 2, cell.top + 10, blue);
+      pixel("no doubled side", cell.right + 4, cell.top + 10, white);
+      pixel("hidden wins", second.right - 1, second.top + 10, white);
+      pixel("shared horizontal", cell.left + 10, cell.bottom + 1, red);
+      pixel("no doubled row", cell.left + 10, cell.bottom + 3, white);
+      pixel("perimeter", cell.left - 2, cell.top + 10, red);
+      pixel("outer corner", cell.left - 1, cell.top - 1, red);
+      pixel("outside table", cell.left - 3, cell.top + 10, white);
       var rows = document.querySelectorAll(".digits");
       function end(row) {
         var box = row.getBoundingClientRect(), w = Math.floor(box.width * scale);

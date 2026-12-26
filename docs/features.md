@@ -14,6 +14,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
   - background-position
   - background-size
 - border
+  - border-collapse (`collapse` and `separate`)
   - border-color
   - border-radius
   - border-style
@@ -81,6 +82,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 
 - **Text overflow:** horizontal `text-overflow: ellipsis` supports single-line left-to-right and right-to-left text. For `-webkit-line-clamp`, the renderer measures the last visible line and reserves space for an ellipsis only when more lines follow. Both paths shorten the cloned document at grapheme or inline-box boundaries. Vertical writing and complex layouts with nested blocks, floats or positioned children fall back to clipping.
 - **Tabular figures:** the renderer sets the canvas's numeric font variant while resolving its font. Chromium uses the font's OpenType features for the actual glyphs and advances. Engines that ignore this style on canvas use their default digits.
+- **Collapsed borders:** shared table edges are resolved along the browser's cell grid, including spanning cells, competing widths, line styles and hidden edges. Complex intersections and independently positioned or transformed rows can differ from native tables.
 
 - **Polygon clipping:** `polygon()` clips the element and its descendants, including pseudo-elements. Coordinates support computed pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. Both `nonzero` and `evenodd` fill rules are supported. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. Other shapes and SVG clip references are ignored.
 - **Color:** supports modern RGB/HSL syntax, Lab, LCH, OKLab, OKLCH and `color()` spaces (`srgb`, `srgb-linear`, `display-p3`, `display-p3-linear`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz`, `xyz-d50`, `xyz-d65`). Results are converted to 8-bit sRGB and clipped to its gamut.

@@ -78,6 +78,7 @@ import { Context } from "../../core/context";
 import { DIRECTION } from "../../css/property-descriptors/direction";
 import { filterCanvas, filterPadding, scaleFilters } from "../filter";
 import { setCanvasFont } from "./font";
+import { drawCollapsedBorders } from "../collapsed-borders";
 import { decorationLength } from "../text-decoration";
 import { TextDecorationStyle } from "../../css/property-descriptors/text-decoration";
 
@@ -781,6 +782,10 @@ export class CanvasRenderer extends Renderer {
     for (const child of stack.nonInlineLevel) {
       await this.renderNode(child);
     }
+    // Shared edges straddle adjoining cells. Both backgrounds must be down
+    // before we draw a single border in the table's coordinate system.
+    this.renderTableBorders(stack.element);
+    for (const child of stack.nonInlineLevel) this.renderTableBorders(child);
     // 4. All non-positioned floating descendants, in tree order. For each one of these,
     // treat the element as if it created a new stacking context, but any positioned descendants and descendants
     // which actually create a new stacking context should be considered part of the parent stacking context,
@@ -812,6 +817,16 @@ export class CanvasRenderer extends Renderer {
     // order (smallest first) then tree order.
     for (const child of stack.positiveZIndex) {
       await this.renderStack(child);
+    }
+  }
+
+  private renderTableBorders(paint: ElementPaint): void {
+    if (
+      paint.collapsedBorders?.segments.length &&
+      contains(paint.container.styles.display, DISPLAY.TABLE | DISPLAY.INLINE_TABLE)
+    ) {
+      this.applyEffects(paint.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot));
+      drawCollapsedBorders(this.ctx, paint.collapsedBorders);
     }
   }
 
@@ -1178,9 +1193,15 @@ export class CanvasRenderer extends Renderer {
       if (releaseOwnOverflow) this.applyEffects(effects);
     }
 
+    if (paint.collapsedBorders?.suppressed.has(paint.container)) return;
     let side = 0;
     for (const border of borders) {
-      if (border.style !== BORDER_STYLE.NONE && !isTransparent(border.color) && border.width > 0) {
+      if (
+        border.style !== BORDER_STYLE.NONE &&
+        border.style !== BORDER_STYLE.HIDDEN &&
+        !isTransparent(border.color) &&
+        border.width > 0
+      ) {
         if (border.style === BORDER_STYLE.DASHED) {
           await this.renderDashedDottedBorder(
             border.color,

@@ -106,6 +106,7 @@ export class CSSParsedDeclaration {
   backgroundPosition: ReturnType<typeof backgroundPosition.parse>;
   backgroundRepeat: ReturnType<typeof backgroundRepeat.parse>;
   backgroundSize: ReturnType<typeof backgroundSize.parse>;
+  borderCollapse: string;
   borderTopColor: Color;
   borderRightColor: Color;
   borderBottomColor: Color;
@@ -184,6 +185,7 @@ export class CSSParsedDeclaration {
     this.backgroundPosition = parse(context, backgroundPosition, declaration.backgroundPosition);
     this.backgroundRepeat = parse(context, backgroundRepeat, declaration.backgroundRepeat);
     this.backgroundSize = parse(context, backgroundSize, declaration.backgroundSize);
+    this.borderCollapse = declaration.borderCollapse || "separate";
     this.borderTopColor = parse(context, borderTopColor, declaration.borderTopColor);
     this.borderRightColor = parse(context, borderRightColor, declaration.borderRightColor);
     this.borderBottomColor = parse(context, borderBottomColor, declaration.borderBottomColor);

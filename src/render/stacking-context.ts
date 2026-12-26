@@ -19,6 +19,7 @@ import { createCounterText } from "../css/types/functions/counter";
 import { POSITION } from "../css/property-descriptors/position";
 import { contentBox, paddingBox } from "./box-sizing";
 import { Vector } from "./vector";
+import { CollapsedBorders, prepareCollapsedBorders } from "./collapsed-borders";
 
 export class StackingContext {
   element: ElementPaint;
@@ -46,6 +47,7 @@ export class ElementPaint {
   readonly effects: IElementEffect[] = [];
   private readonly clipPath?: ClipEffect;
   readonly curves: BoundCurves;
+  readonly collapsedBorders?: CollapsedBorders;
   listValue?: string;
 
   constructor(
@@ -53,6 +55,17 @@ export class ElementPaint {
     readonly parent: ElementPaint | null,
   ) {
     this.curves = new BoundCurves(this.container);
+    if (
+      contains(container.styles.display, DISPLAY.TABLE | DISPLAY.INLINE_TABLE) &&
+      container.styles.borderCollapse === "collapse"
+    ) {
+      this.collapsedBorders = prepareCollapsedBorders(container);
+    } else if (
+      parent?.collapsedBorders &&
+      !contains(parent.container.styles.display, DISPLAY.TABLE_CELL)
+    ) {
+      this.collapsedBorders = parent.collapsedBorders;
+    }
     if (this.container.styles.opacity < 1) {
       this.effects.push(new OpacityEffect(this.container.styles.opacity));
     }
@@ -224,7 +237,7 @@ const parseStackTree = (
         listOwnerItems,
       );
     } else {
-      if (child.styles.isInlineLevel()) {
+      if (child.styles.isInlineLevel() && !paintContainer.collapsedBorders) {
         stackingContext.inlineLevel.push(paintContainer);
       } else {
         stackingContext.nonInlineLevel.push(paintContainer);
