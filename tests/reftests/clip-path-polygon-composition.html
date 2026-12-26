@@ -1,0 +1,138 @@
+<!doctype html>
+<html>
+<head>
+  <title>Polygon clip path composition</title>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <script type="text/javascript" src="../test.js"></script>
+  <style>
+    #target {
+      position: relative;
+      width: 360px;
+      height: 180px;
+    }
+    .reference {
+      position: absolute;
+      top: 10px;
+      width: 40px;
+      height: 30px;
+      padding: 10px;
+      border: 5px solid #ff0000;
+      background: #ff0000;
+    }
+    #content {
+      left: 10px;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%) content-box;
+    }
+    #padding {
+      left: 100px;
+      clip-path: padding-box polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    }
+    .ring {
+      position: absolute;
+      top: 10px;
+      width: 60px;
+      height: 60px;
+      background: #00ff00;
+    }
+    #even {
+      left: 190px;
+      clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 30% 30%, 70% 30%, 70% 70%, 30% 70%, 30% 30%, 0 0);
+    }
+    #nonzero {
+      left: 275px;
+      clip-path: polygon(nonzero, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 30% 30%, 70% 30%, 70% 70%, 30% 70%, 30% 30%, 0 0);
+    }
+    #transformed {
+      position: absolute;
+      left: 10px;
+      top: 95px;
+      width: 70px;
+      height: 60px;
+      transform: translateX(12px);
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+    #transformed > div {
+      position: absolute;
+      width: 90px;
+      height: 60px;
+      background: #0000ff;
+    }
+    #blur {
+      position: absolute;
+      left: 115px;
+      top: 95px;
+      width: 75px;
+      height: 60px;
+      background: #ff0000;
+      filter: blur(3px);
+      clip-path: polygon(0 0, 50% 0, 50% 100%, 0 100%);
+    }
+    #ancestor {
+      position: absolute;
+      left: 235px;
+      top: 95px;
+      width: 70px;
+      height: 60px;
+      clip-path: polygon(0 0, 50% 0, 50% 100%, 0 100%);
+    }
+    #ancestor > div {
+      position: absolute;
+      width: 80px;
+      height: 60px;
+      background: #00ff00;
+      filter: brightness(0.5);
+    }
+  </style>
+</head>
+<body>
+  <div id="target">
+    <div id="content" class="reference"></div>
+    <div id="padding" class="reference"></div>
+    <div id="even" class="ring"></div>
+    <div id="nonzero" class="ring"></div>
+    <div id="transformed"><div></div></div>
+    <div id="blur"></div>
+    <div id="ancestor"><div></div></div>
+  </div>
+  <script>
+    window.forceElement = document.getElementById("target");
+    window.h2cOptions = { scale: 1, backgroundColor: null };
+    window.h2cAssert = function (canvas) {
+      if (!window.CSS || !CSS.supports("clip-path", "polygon(0 0, 100% 0, 0 100%)")) return;
+      function check(result, scale) {
+        var ctx = result.getContext("2d");
+        var transparent = [0, 0, 0, 0];
+        function pixel(x, y, expected, label, tolerance) {
+          var data = ctx.getImageData(x * scale, y * scale, 1, 1).data;
+          for (var i = 0; i < 4; i++) {
+            if (Math.abs(data[i] - expected[i]) > (tolerance || 2)) {
+              throw new Error(label + " @" + scale + "x: expected " + expected + ", got " + data);
+            }
+          }
+        }
+        if (CSS.supports("clip-path", "polygon(0 0, 100% 0, 0 100%) content-box")) {
+          pixel(18, 30, transparent, "outside content box");
+          pixel(30, 30, [255, 0, 0, 255], "inside content box");
+          pixel(102, 30, transparent, "outside padding box");
+          pixel(108, 30, [255, 0, 0, 255], "inside padding box");
+        }
+        pixel(195, 15, [0, 255, 0, 255], "outer ring");
+        pixel(220, 40, transparent, "evenodd hole");
+        pixel(305, 40, [0, 255, 0, 255], "nonzero center");
+        pixel(30, 125, [0, 0, 255, 255], "transformed descendant");
+        pixel(85, 100, transparent, "transformed clip corner");
+        if (CSS.supports("filter", "blur(3px)")) {
+          pixel(149, 125, [255, 0, 0, 255], "clip applied after blur", 5);
+          pixel(155, 125, transparent, "outside filtered polygon");
+          pixel(250, 125, [0, 128, 0, 255], "filtered descendant");
+          pixel(275, 125, transparent, "ancestor clipping filtered descendant");
+        }
+      }
+      check(canvas, 1);
+      return html2canvas(window.forceElement, { scale: 2, backgroundColor: null }).then(function (scaled) {
+        check(scaled, 2);
+      });
+    };
+  </script>
+</body>
+</html>

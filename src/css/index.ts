@@ -30,6 +30,7 @@ import {
   borderRightWidth,
   borderTopWidth,
 } from "./property-descriptors/border-width";
+import { parseClipPath, PolygonClip } from "./property-descriptors/clip-path";
 import { color } from "./property-descriptors/color";
 import { direction } from "./property-descriptors/direction";
 import { display, DISPLAY } from "./property-descriptors/display";
@@ -122,6 +123,7 @@ export class CSSParsedDeclaration {
   borderBottomWidth: ReturnType<typeof borderBottomWidth.parse>;
   borderLeftWidth: ReturnType<typeof borderLeftWidth.parse>;
   boxShadow: ReturnType<typeof boxShadow.parse>;
+  clipPath: PolygonClip | null;
   color: Color;
   direction: ReturnType<typeof direction.parse>;
   display: ReturnType<typeof display.parse>;
@@ -208,6 +210,9 @@ export class CSSParsedDeclaration {
     this.borderBottomWidth = parse(context, borderBottomWidth, declaration.borderBottomWidth);
     this.borderLeftWidth = parse(context, borderLeftWidth, declaration.borderLeftWidth);
     this.boxShadow = parse(context, boxShadow, declaration.boxShadow);
+    this.clipPath = parseClipPath(
+      declaration.clipPath || declaration.getPropertyValue("-webkit-clip-path"),
+    );
     this.color = parse(context, color, declaration.color);
     this.filters = parseFilters(context, declaration.filter, this.color);
     this.backdropFilters = parseFilters(

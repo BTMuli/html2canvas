@@ -17,6 +17,8 @@ import { OLElementContainer } from "../dom/elements/ol-element-container";
 import { LIElementContainer } from "../dom/elements/li-element-container";
 import { createCounterText } from "../css/types/functions/counter";
 import { POSITION } from "../css/property-descriptors/position";
+import { contentBox, paddingBox } from "./box-sizing";
+import { Vector } from "./vector";
 
 export class StackingContext {
   element: ElementPaint;
@@ -42,6 +44,7 @@ export class StackingContext {
 
 export class ElementPaint {
   readonly effects: IElementEffect[] = [];
+  private readonly clipPath?: ClipEffect;
   readonly curves: BoundCurves;
   listValue?: string;
 
@@ -59,6 +62,28 @@ export class ElementPaint {
       const offsetY = this.container.bounds.top + this.container.styles.transformOrigin[1].number;
       const matrix = this.container.styles.transform;
       this.effects.push(new TransformEffect(offsetX, offsetY, matrix));
+    }
+
+    const { clipPath } = container.styles;
+    if (clipPath) {
+      const box =
+        clipPath.box === "content-box"
+          ? contentBox(container)
+          : clipPath.box === "padding-box"
+            ? paddingBox(container)
+            : container.bounds;
+      const path = clipPath.points.map(
+        ([x, y]) =>
+          new Vector(
+            box.left + box.width * x.fraction + x.px,
+            box.top + box.height * y.fraction + y.px,
+          ),
+      );
+      this.clipPath = new ClipEffect(
+        path,
+        EffectTarget.BACKGROUND_BORDERS | EffectTarget.CONTENT,
+        clipPath.fillRule,
+      );
     }
 
     if (this.container.styles.overflowX !== OVERFLOW.VISIBLE) {
@@ -79,15 +104,18 @@ export class ElementPaint {
   getEffects(
     target: EffectTarget,
     isolationRoot: ElementPaint | null = null,
-    omitOwnClip = false,
+    omitOwnOverflow = false,
   ): IElementEffect[] {
     let inFlow = [POSITION.ABSOLUTE, POSITION.FIXED].indexOf(this.container.styles.position) === -1;
     let parent = this.parent;
     let outsideIsolation = this === isolationRoot;
     const effects = this.effects.filter(
       (effect) =>
-        !(omitOwnClip && isClipEffect(effect)) && !(outsideIsolation && isOpacityEffect(effect)),
+        !(omitOwnOverflow && isClipEffect(effect)) &&
+        !(outsideIsolation && isOpacityEffect(effect)),
     );
+    // Apply clip-path to the filtered result, not to the filter's input bitmap.
+    if (this.clipPath && !outsideIsolation) effects.push(this.clipPath);
     while (parent) {
       const isIsolationRoot = parent === isolationRoot;
       const croplessEffects = parent.effects.filter(
@@ -95,6 +123,10 @@ export class ElementPaint {
           !isClipEffect(effect) &&
           !((outsideIsolation || isIsolationRoot) && isOpacityEffect(effect)),
       );
+      // Unlike overflow, clip-path also clips out-of-flow descendants.
+      if (parent.clipPath && !outsideIsolation && !isIsolationRoot) {
+        effects.unshift(parent.clipPath);
+      }
       if (inFlow || parent.container.styles.position !== POSITION.STATIC || !parent.parent) {
         inFlow =
           [POSITION.ABSOLUTE, POSITION.FIXED].indexOf(parent.container.styles.position) === -1;
@@ -104,10 +136,8 @@ export class ElementPaint {
             new ClipEffect(paddingBox, EffectTarget.BACKGROUND_BORDERS | EffectTarget.CONTENT),
           );
         }
-        effects.unshift(...croplessEffects);
-      } else {
-        effects.unshift(...croplessEffects);
       }
+      effects.unshift(...croplessEffects);
 
       outsideIsolation = outsideIsolation || isIsolationRoot;
       parent = parent.parent;
@@ -145,6 +175,7 @@ const parseStackTree = (
         child.styles.isPositioned() ||
         child.styles.opacity < 1 ||
         child.styles.isTransformed() ||
+        child.styles.clipPath !== null ||
         child.styles.hasFilters()
       ) {
         const order = child.styles.zIndex.order;

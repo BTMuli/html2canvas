@@ -151,7 +151,7 @@ export class CanvasRenderer extends Renderer {
 
     if (isClipEffect(effect)) {
       this.path(effect.path);
-      this.ctx.clip();
+      this.ctx.clip(effect.fillRule);
     }
 
     this._activeEffects.push(effect);

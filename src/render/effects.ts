@@ -34,6 +34,7 @@ export class ClipEffect implements IElementEffect {
   constructor(
     readonly path: Path[],
     readonly target: EffectTarget,
+    readonly fillRule: CanvasFillRule = "nonzero",
   ) {}
 }
 

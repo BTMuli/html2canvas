@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Polygon clip paths with calc coordinates</title>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <script type="text/javascript" src="../test.js"></script>
+    <style>
+      body {
+        margin: 20px;
+        color: #ffffff;
+        background: #20242b;
+        font-family: Arial, sans-serif;
+      }
+
+      .status-list {
+        display: flex;
+        width: 320px;
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .tpc-status {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        padding: 4px 30px 4px 4px;
+        background-color: #4379ac;
+        line-height: 24px;
+        clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 50%, calc(100% - 15px) 100%, 0 100%);
+        color: #ffffff;
+        white-space: nowrap;
+      }
+
+      .tpc-status::after {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: #ffffff66;
+        clip-path: polygon(
+          calc(100% - 25px) 0,
+          100% 0,
+          100% 100%,
+          calc(100% - 25px) 100%,
+          calc(100% - 10px) 50%
+        );
+        content: "";
+      }
+
+      .short {
+        width: 120px;
+      }
+
+      .wide {
+        width: 260px;
+      }
+
+    </style>
+  </head>
+  <body>
+    <div class="status-list">
+      <div class="tpc-status short">Short status</div>
+      <div class="tpc-status wide">Long status with a wider label</div>
+    </div>
+    <script>
+      window.forceElement = document.querySelector(".status-list");
+      window.h2cOptions = { scale: 1, backgroundColor: null };
+      window.h2cAssert = function (canvas) {
+        if (!window.CSS || !CSS.supports("clip-path", "polygon(0 0, calc(100% - 15px) 0, 0 100%)")) return;
+        function check(result, scale) {
+          var ctx = result.getContext("2d");
+          function pixel(x, y, expected, label) {
+            var actual = ctx.getImageData(x * scale, y * scale, 1, 1).data;
+            for (var i = 0; i < 4; i++) {
+              if (Math.abs(actual[i] - expected[i]) > 2) {
+                throw new Error(label + " at " + x + "," + y + " @" + scale + "x: " + actual);
+              }
+            }
+          }
+          var root = window.forceElement.getBoundingClientRect();
+          Array.prototype.forEach.call(window.forceElement.children, function (status) {
+            var rect = status.getBoundingClientRect();
+            var right = rect.right - root.left;
+            var top = rect.top - root.top;
+            var middle = top + rect.height / 2;
+            pixel(right - 5, top + 2, [0, 0, 0, 0], "upper corner");
+            pixel(right - 5, rect.bottom - root.top - 3, [0, 0, 0, 0], "lower corner");
+            pixel(right - 15, middle, [67, 121, 172, 255], "highlight cutout");
+            pixel(right - 5, middle, [142, 175, 205, 255], "tip");
+            pixel(right - 18, top + 2, [142, 175, 205, 255], "highlight");
+          });
+        }
+        check(canvas, 1);
+        return html2canvas(window.forceElement, { scale: 2, backgroundColor: null }).then(function (scaled) {
+          check(scaled, 2);
+        });
+      };
+    </script>
+  </body>
+</html>

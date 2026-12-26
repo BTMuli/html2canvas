@@ -115,6 +115,7 @@ const createsRealStackingContext = (
     container.styles.isPositionedWithZIndex() ||
     container.styles.opacity < 1 ||
     container.styles.isTransformed() ||
+    container.styles.clipPath !== null ||
     container.styles.hasFilters() ||
     (isBodyElement(node) && root.styles.isTransparent())
   );
