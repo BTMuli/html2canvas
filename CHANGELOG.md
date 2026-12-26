@@ -2,6 +2,27 @@
 
 This changelog records releases of `@btmuli/html2canvas`. The fork uses independent semantic versioning. Original upstream release history is preserved on the [upstream branch](https://github.com/BTMuli/html2canvas/blob/upstream/CHANGELOG.md).
 
+## 1.1.0
+
+### Features
+
+- Render single-line `text-overflow: ellipsis` and multi-line `-webkit-line-clamp` for horizontal text.
+- Preserve `font-variant-numeric: tabular-nums` when the browser and font support tabular figures.
+- Resolve shared edges in tables with `border-collapse: collapse`, including spanning cells and hidden borders.
+- Create a stacking context for `isolation: isolate` and preserve the paint order of descendants with negative `z-index`.
+- Apply a single linear or radial `mask-image` gradient to the element and its descendants together.
+- Paint `outline` with positive or negative `outline-offset`.
+- Clip elements and descendants with `clip-path: polygon()` or `inset()`, including rounded insets.
+- Compose the individual 2D `rotate` property with `transform` around the specified `transform-origin`.
+- Apply `accent-color` to checked, enabled checkboxes and radio buttons.
+- Evaluate nested `color-mix()` expressions in sRGB, linear sRGB and OKLab.
+- Apply `filter` and `backdrop-filter` functions in declaration order, including color adjustments and drop shadows.
+
+### Fixes
+
+- Respect text decoration styles, line thickness and underline offsets.
+- Correct box shadows at high capture scales and around rounded corners.
+
 ## 1.0.0
 
 Initial fork release, based on upstream html2canvas 1.4.1.
