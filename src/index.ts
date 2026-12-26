@@ -166,6 +166,23 @@ const renderElement = async (
   }
 };
 
+// Unlike CSS declarations, the backgroundColor option has not gone through computed style.
+// Resolve variables, currentColor and browser-specific interpolation on the clone only.
+const resolveBackgroundMix = (element: HTMLElement, value: string): string => {
+  if (!/^\s*color-mix\(/i.test(value)) return value;
+  const probe = element.ownerDocument.createElement("span");
+  probe.style.cssText =
+    "all: initial !important; display: none !important; color: inherit !important";
+  probe.style.setProperty("background-color", value, "important");
+  if (!probe.style.backgroundColor) return value;
+  element.appendChild(probe);
+  try {
+    return getComputedStyle(probe).backgroundColor || value;
+  } finally {
+    probe.remove();
+  }
+};
+
 const parseBackgroundColor = (
   context: Context,
   element: HTMLElement,
@@ -182,7 +199,7 @@ const parseBackgroundColor = (
 
   const defaultBackgroundColor =
     typeof backgroundColorOverride === "string"
-      ? parseColor(context, backgroundColorOverride)
+      ? parseColor(context, resolveBackgroundMix(element, backgroundColorOverride))
       : backgroundColorOverride === null
         ? COLORS.TRANSPARENT
         : 0xffffffff;

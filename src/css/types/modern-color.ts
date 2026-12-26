@@ -3,7 +3,11 @@ import { CSSValue } from "../syntax/parser";
 import { TokenType } from "../syntax/tokenizer";
 import { angle, deg } from "./angle";
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
+export interface SRGBColor {
+  rgb: RGB;
+  alpha: number;
+}
 type Matrix = [RGB, RGB, RGB];
 
 const XYZ_TO_SRGB: Matrix = [
@@ -41,14 +45,14 @@ const D50_TO_D65: Matrix = [
 // https://www.w3.org/TR/css-color-4/#color-conversion-code
 const convert = (m: Matrix, v: RGB): RGB =>
   m.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]) as RGB;
-const mapRGB = (v: RGB, fn: (value: number) => number): RGB => v.map(fn) as RGB;
+export const mapRGB = (v: RGB, fn: (value: number) => number): RGB => v.map(fn) as RGB;
 const clamp = (v: number, max = 1): number => Math.max(0, Math.min(max, v));
 const signed = (v: number, fn: (abs: number) => number): number =>
   (v < 0 ? -1 : 1) * fn(Math.abs(v));
 
-const decodeSRGB = (v: number): number =>
+export const decodeSRGB = (v: number): number =>
   signed(v, (a) => (a <= 0.04045 ? a / 12.92 : Math.pow((a + 0.055) / 1.055, 2.4)));
-const encodeSRGB = (v: number): number =>
+export const encodeSRGB = (v: number): number =>
   signed(v, (a) => (a <= 0.0031308 ? 12.92 * a : 1.055 * Math.pow(a, 1 / 2.4) - 0.055));
 
 const xyzToLinear = (xyz: RGB, d50 = false): RGB =>
@@ -67,7 +71,26 @@ function labToLinear(l: number, a: number, b: number): RGB {
   );
 }
 
-function oklabToLinear(l: number, a: number, b: number): RGB {
+export function linearToOklab(rgb: RGB): RGB {
+  const lms = convert(
+    [
+      [0.4122214708, 0.5363325363, 0.0514459929],
+      [0.2119034982, 0.6806995451, 0.1073969566],
+      [0.0883024619, 0.2817188376, 0.6299787005],
+    ],
+    rgb,
+  );
+  return convert(
+    [
+      [0.2104542553, 0.793617785, -0.0040720468],
+      [1.9779984951, -2.428592205, 0.4505937099],
+      [0.0259040371, 0.7827717662, -0.808675766],
+    ],
+    mapRGB(lms, Math.cbrt),
+  );
+}
+
+export function oklabToLinear(l: number, a: number, b: number): RGB {
   const ll = l + 0.3963377774 * a + 0.2158037573 * b;
   const mm = l - 0.1055613458 * a - 0.0638541728 * b;
   const ss = l - 0.0894841775 * a - 1.291485548 * b;
@@ -115,8 +138,6 @@ function parseComponents(
 
 function colorSpaceToLinear(space: string, rgb: RGB): RGB {
   switch (space) {
-    case "srgb":
-      return mapRGB(rgb, decodeSRGB);
     case "srgb-linear":
       return rgb;
     case "display-p3":
@@ -155,17 +176,15 @@ function colorSpaceToLinear(space: string, rgb: RGB): RGB {
   }
 }
 
-export function parseModernColor(
-  context: Context,
-  name: string,
-  args: CSSValue[],
-): [number, number, number, number] {
+export function parseModernColor(context: Context, name: string, args: CSSValue[]): SRGBColor {
   const { components, alpha } = parseComponents(args, name === "color" ? 4 : 3);
   let linear: RGB;
   if (name === "color") {
     const [space, r, g, b] = components;
     if (space.type !== TokenType.IDENT_TOKEN) throw new Error("Missing color space");
-    linear = colorSpaceToLinear(space.value.toLowerCase(), [number(r), number(g), number(b)]);
+    const rgb: RGB = [number(r), number(g), number(b)];
+    if (space.value.toLowerCase() === "srgb") return { rgb, alpha };
+    linear = colorSpaceToLinear(space.value.toLowerCase(), rgb);
   } else {
     const [lightness, second, third] = components;
     const ok = name === "oklab" || name === "oklch";
@@ -183,7 +202,11 @@ export function parseModernColor(
     }
     linear = ok ? oklabToLinear(l, a, b) : labToLinear(l, a, b);
   }
-  // The renderer stores 8-bit sRGB; clip only after conversion and gamma encoding.
-  const [r, g, b] = mapRGB(linear, (value) => Math.round(clamp(encodeSRGB(value)) * 255));
+  return { rgb: mapRGB(linear, encodeSRGB), alpha };
+}
+
+// Keep out-of-gamut coordinates and fractional alpha until all mixes are complete.
+export function toRGBA({ rgb, alpha }: SRGBColor): [number, number, number, number] {
+  const [r, g, b] = mapRGB(rgb, (value) => Math.round(clamp(value) * 255));
   return [r, g, b, alpha];
 }

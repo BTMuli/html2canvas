@@ -10,7 +10,7 @@ html2canvas renders a DOM element into a canvas in the browser. It is not a nati
 ## Highlights
 
 - Ordered CSS `filter` and `backdrop-filter` functions, including color adjustments, blur and drop shadows, with a software fallback for readable canvases.
-- Modern CSS color functions, image `object-fit` and `object-position`, improved background painting, font metrics, SVG positioning and clipping.
+- Modern CSS colors and nested `color-mix()` in sRGB, linear sRGB and OKLab, image `object-fit` and `object-position`, improved background painting, font metrics, SVG positioning and clipping.
 - Async `onclone`, safer clone cleanup and improved Trusted Types compatibility.
 - ES5-compatible UMD bundles, an ESM browser entry and TypeScript declarations.
 

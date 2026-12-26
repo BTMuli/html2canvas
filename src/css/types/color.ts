@@ -1,5 +1,6 @@
 import { CSSValue, Parser } from "../syntax/parser";
-import { isColorSeparator, parseModernColor } from "./modern-color";
+import { isColorSeparator, parseModernColor, SRGBColor, toRGBA } from "./modern-color";
+import { parseColorMix } from "./color-mix";
 import { TokenType } from "../syntax/tokenizer";
 import { ITypeDescriptor } from "../ITypeDescriptor";
 import { angle, deg } from "./angle";
@@ -12,20 +13,13 @@ export const color: ITypeDescriptor<Color> = {
   parse: (context: Context, value: CSSValue): Color => {
     if (value.type === TokenType.FUNCTION) {
       const name = value.name.toLowerCase();
-      if (
-        name === "color" ||
-        name === "lab" ||
-        name === "lch" ||
-        name === "oklab" ||
-        name === "oklch"
-      ) {
-        return pack(...parseModernColor(context, name, value.values));
+      const components = parseColorComponents(context, value);
+      // Preserve the renderer's legacy truncation for standalone HSL colors.
+      if (name === "hsl" || name === "hsla") {
+        const [r, g, b] = components.rgb;
+        return pack(r * 255, g * 255, b * 255, components.alpha);
       }
-      const colorFunction = SUPPORTED_COLOR_FUNCTIONS[name];
-      if (typeof colorFunction === "undefined") {
-        throw new Error(`Attempting to parse an unsupported color function "${value.name}"`);
-      }
-      return colorFunction(context, value.values);
+      return pack(...toRGBA(components));
     }
 
     if (value.type === TokenType.HASH_TOKEN) {
@@ -91,33 +85,17 @@ export const asString = (color: Color): string => {
 export const pack = (r: number, g: number, b: number, a: number): Color =>
   ((r << 24) | (g << 16) | (b << 8) | (Math.round(a * 255) << 0)) >>> 0;
 
-const getTokenColorValue = (token: CSSValue, i: number): number => {
-  if (token.type === TokenType.NUMBER_TOKEN) {
-    return token.number;
-  }
+const clampUnit = (value: number): number => Math.max(0, Math.min(1, value));
 
-  if (token.type === TokenType.PERCENTAGE_TOKEN) {
-    const max = i === 3 ? 1 : 255;
-    return i === 3 ? (token.number / 100) * max : Math.round((token.number / 100) * max);
-  }
-
-  return 0;
-};
-
-const rgb = (_context: Context, args: CSSValue[]): number => {
+const rgb = (args: CSSValue[]): SRGBColor => {
   const tokens = args.filter((token) => !isColorSeparator(token));
-
-  if (tokens.length === 3) {
-    const [r, g, b] = tokens.map(getTokenColorValue);
-    return pack(r, g, b, 1);
-  }
-
-  if (tokens.length === 4) {
-    const [r, g, b, a] = tokens.map(getTokenColorValue);
-    return pack(r, g, b, a);
-  }
-
-  return 0;
+  if (tokens.length !== 3 && tokens.length !== 4) return { rgb: [0, 0, 0], alpha: 0 };
+  const [r, g, b, alpha = 1] = tokens.map((token, i) => {
+    if (token.type === TokenType.PERCENTAGE_TOKEN) return clampUnit(token.number / 100);
+    if (token.type === TokenType.NUMBER_TOKEN) return clampUnit(token.number / (i === 3 ? 1 : 255));
+    return 0;
+  });
+  return { rgb: [r, g, b], alpha };
 };
 
 function hue2rgb(t1: number, t2: number, hue: number): number {
@@ -139,7 +117,7 @@ function hue2rgb(t1: number, t2: number, hue: number): number {
   }
 }
 
-const hsl = (context: Context, args: CSSValue[]): number => {
+const hsl = (context: Context, args: CSSValue[]): SRGBColor => {
   const tokens = args.filter((token) => !isColorSeparator(token));
   const [hue, saturation, lightness, alpha] = tokens;
 
@@ -152,7 +130,7 @@ const hsl = (context: Context, args: CSSValue[]): number => {
     typeof alpha !== "undefined" && isLengthPercentage(alpha) ? getAbsoluteValue(alpha, 1) : 1;
 
   if (s === 0) {
-    return pack(l * 255, l * 255, l * 255, a);
+    return { rgb: [l, l, l], alpha: clampUnit(a) };
   }
 
   const t2 = l <= 0.5 ? l * (s + 1) : l + s - l * s;
@@ -161,17 +139,37 @@ const hsl = (context: Context, args: CSSValue[]): number => {
   const r = hue2rgb(t1, t2, h + 1 / 3);
   const g = hue2rgb(t1, t2, h);
   const b = hue2rgb(t1, t2, h - 1 / 3);
-  return pack(r * 255, g * 255, b * 255, a);
+  return { rgb: [r, g, b], alpha: clampUnit(a) };
 };
 
-const SUPPORTED_COLOR_FUNCTIONS: {
-  [key: string]: (context: Context, args: CSSValue[]) => number;
-} = {
-  hsl: hsl,
-  hsla: hsl,
-  rgb: rgb,
-  rgba: rgb,
-};
+function parseColorComponents(context: Context, value: CSSValue): SRGBColor {
+  if (value.type === TokenType.FUNCTION) {
+    const name = value.name.toLowerCase();
+    if (name === "color-mix") {
+      return parseColorMix(value.values, (token) => parseColorComponents(context, token));
+    }
+    if (["color", "lab", "oklab", "lch", "oklch"].indexOf(name) !== -1) {
+      return parseModernColor(context, name, value.values);
+    }
+    if (name === "rgb" || name === "rgba") return rgb(value.values);
+    if (name === "hsl" || name === "hsla") return hsl(context, value.values);
+    throw new Error(`Attempting to parse an unsupported color function "${value.name}"`);
+  }
+  if (
+    !(value.type === TokenType.IDENT_TOKEN && COLORS[value.value.toUpperCase()] !== undefined) &&
+    !(
+      value.type === TokenType.HASH_TOKEN &&
+      /^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value.value)
+    )
+  ) {
+    throw new Error("Invalid color-mix() color");
+  }
+  const packed = color.parse(context, value);
+  return {
+    rgb: [(packed >>> 24) / 255, ((packed >>> 16) & 255) / 255, ((packed >>> 8) & 255) / 255],
+    alpha: (packed & 255) / 255,
+  };
+}
 
 export const parseColor = (context: Context, value: string): Color =>
   color.parse(context, Parser.create(value).parseComponentValue());

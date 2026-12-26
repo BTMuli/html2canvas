@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Color mix pixel checks</title><script src="../../test.js"></script>
+<style>
+body{margin:0}
+#target{position:relative;width:300px;height:120px;background:#fff;--mix-color:#f00;--mix-weight:25%}
+.sample{position:absolute;top:10px;width:60px;height:40px}
+#weighted{left:10px;background:color-mix(in srgb,var(--mix-color) var(--mix-weight),#00f)}
+#current{left:80px;color:rgb(40,80,120);background:color-mix(in srgb,currentColor 30%,transparent)}
+#gradient{left:150px;width:120px;background:linear-gradient(90deg,color-mix(in srgb,#f00 25%,#00f) 0%,color-mix(in srgb,#f00 25%,#00f) 50%,#0f0 50%,#0f0 100%)}
+#raw{position:absolute;left:10px;top:70px;width:40px;height:40px;background:transparent;color:blue}
+</style></head>
+<body><div id="target"><div id="weighted" class="sample"></div><div id="current" class="sample"></div><div id="gradient" class="sample"></div><div id="raw"></div></div>
+<script>
+window.forceElement=document.getElementById("target");window.h2cOptions={scale:1};
+window.h2cAssert=function(canvas){
+  var nativeMix=window.CSS&&CSS.supports&&CSS.supports("background","color-mix(in srgb,red,blue)");
+  function check(canvas,x,y,want,label,alpha){
+    var data=canvas.getContext("2d").getImageData(x,y,1,1).data;
+    for(var i=0;i<3;i++)if(Math.abs(data[i]-want[i])>8)throw new Error(label+": expected "+want+" got "+Array.prototype.slice.call(data));
+    if(typeof alpha==="number"&&Math.abs(data[3]-alpha)>4)throw new Error(label+" alpha: expected "+alpha+" got "+Array.prototype.slice.call(data));
+  }
+  function checkTarget(result,scale){
+    if(!nativeMix)return;
+    check(result,20*scale,20*scale,[64,0,191],"weighted custom properties");
+    check(result,90*scale,20*scale,[191,203,215],"currentColor over white");
+    check(result,170*scale,20*scale,[64,0,191],"gradient mixed stop");
+  }
+  checkTarget(canvas,1);
+  return html2canvas(window.forceElement,{scale:2}).then(function(scaled){
+    checkTarget(scaled,2);
+    return html2canvas(document.getElementById("raw"),{scale:1,backgroundColor:"color-mix(in srgb,#f00 20%,#00f 30%)"});
+  }).then(function(raw){
+    check(raw,5,5,[102,0,153],"raw sRGB mix with partial weights",128);
+    return html2canvas(document.getElementById("raw"),{scale:1,backgroundColor:"color-mix(in srgb-linear,#f00,#00f)"});
+  }).then(function(linear){
+    check(linear,5,5,[188,0,188],"raw srgb-linear mix",255);
+    if(!nativeMix)return;
+    return html2canvas(document.getElementById("raw"),{scale:1,backgroundColor:"color-mix(in srgb,var(--mix-color) var(--mix-weight),currentColor)"}).then(function(themed){
+      check(themed,5,5,[64,0,191],"raw mix with variables and currentColor",255);
+    });
+  });
+};
+</script></body></html>
