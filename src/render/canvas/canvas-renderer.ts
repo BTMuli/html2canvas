@@ -77,6 +77,7 @@ import { Renderer } from "../renderer";
 import { Context } from "../../core/context";
 import { DIRECTION } from "../../css/property-descriptors/direction";
 import { filterCanvas, filterPadding, scaleFilters } from "../filter";
+import { applyGradientMask } from "./gradient-mask";
 import { setCanvasFont } from "./font";
 import { drawCollapsedBorders } from "../collapsed-borders";
 import { decorationLength } from "../text-decoration";
@@ -168,16 +169,18 @@ export class CanvasRenderer extends Renderer {
   async renderStack(stack: StackingContext): Promise<void> {
     const styles = stack.element.container.styles;
     if (styles.isSubtreeVisible()) {
-      if (styles.filters.length && this.canvas.width && this.canvas.height) {
-        await this.renderFilteredStack(stack);
+      if ((styles.filters.length || styles.maskImage) && this.canvas.width && this.canvas.height) {
+        await this.renderCompositedStack(stack);
       } else {
         await this.renderStackContent(stack);
       }
     }
   }
 
-  private async renderFilteredStack(stack: StackingContext): Promise<void> {
+  private async renderCompositedStack(stack: StackingContext): Promise<void> {
     const { container } = stack.element;
+    const { maskImage } = container.styles;
+    if (maskImage && !isRenderableSize(container.bounds.width, container.bounds.height)) return;
     this.applyEffects(
       stack.element.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot, true),
     );
@@ -191,15 +194,16 @@ export class CanvasRenderer extends Renderer {
       top = -padding;
     let right = this.canvas.width + padding,
       bottom = this.canvas.height + padding;
-    // Replaced images cannot paint outside their box unless they have shadows.
-    // Avoid allocating two screenshot-sized bitmaps for every small filtered icon.
+    // A border-box mask limits the output even when descendants overflow.
+    // Keep filter padding available for pixels that can bleed back into the box.
     if (
       matrix &&
-      !container.styles.boxShadow.length &&
       !container.styles.backdropFilters.length &&
-      (container instanceof ImageElementContainer ||
-        container instanceof CanvasElementContainer ||
-        container instanceof SVGElementContainer)
+      (maskImage ||
+        (!container.styles.boxShadow.length &&
+          (container instanceof ImageElementContainer ||
+            container instanceof CanvasElementContainer ||
+            container instanceof SVGElementContainer)))
     ) {
       const box = this.bitmapBounds(
         container.bounds,
@@ -230,6 +234,9 @@ export class CanvasRenderer extends Renderer {
     renderer.applyEffects([]);
 
     const filtered = filterCanvas(layer, filters);
+    if (maskImage && matrix) {
+      applyGradientMask(filtered, maskImage, container.bounds, matrix, left, top);
+    }
     this.ctx.save();
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.drawImage(filtered, left, top);

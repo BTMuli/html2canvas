@@ -31,6 +31,7 @@ import {
   borderTopWidth,
 } from "./property-descriptors/border-width";
 import { parseClipPath, PolygonClip } from "./property-descriptors/clip-path";
+import { parseMaskImage } from "./property-descriptors/mask-image";
 import { color } from "./property-descriptors/color";
 import { direction } from "./property-descriptors/direction";
 import { display, DISPLAY } from "./property-descriptors/display";
@@ -147,6 +148,7 @@ export class CSSParsedDeclaration {
   marginRight: CSSValue;
   marginBottom: CSSValue;
   marginLeft: CSSValue;
+  maskImage: ReturnType<typeof parseMaskImage>;
   objectFit: ReturnType<typeof objectFit.parse>;
   objectPosition: string;
   opacity: ReturnType<typeof opacity.parse>;
@@ -251,6 +253,10 @@ export class CSSParsedDeclaration {
     this.marginRight = parse(context, marginRight, declaration.marginRight);
     this.marginBottom = parse(context, marginBottom, declaration.marginBottom);
     this.marginLeft = parse(context, marginLeft, declaration.marginLeft);
+    this.maskImage = parseMaskImage(
+      context,
+      declaration.maskImage || declaration.getPropertyValue("-webkit-mask-image"),
+    );
     this.objectFit = parse(context, objectFit, declaration.objectFit || "fill");
     this.objectPosition = declaration.objectPosition || "50% 50%";
     this.opacity = parse(context, opacity, declaration.opacity);
@@ -328,6 +334,7 @@ export class CSSParsedDeclaration {
       this.opacity < 1 ||
       this.isTransformed() ||
       this.clipPath !== null ||
+      this.maskImage !== null ||
       this.isolation === "isolate" ||
       this.hasFilters()
     );

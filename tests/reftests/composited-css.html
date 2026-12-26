@@ -8,14 +8,26 @@
     body { margin: 0; }
     #target { position: relative; width: 340px; height: 170px; background: white; }
     .box { position: absolute; top: 12px; width: 40px; height: 40px; background: blue; }
+    #badge { left: 12px; isolation: isolate; overflow: hidden; }
     #layers { left: 12px; top: 126px; isolation: isolate; }
     #layers div { position: absolute; inset: 0; z-index: -2; background: red; }
     #layers div + div { z-index: -1; background: green; }
+    #badge::before {
+      content: ""; position: absolute; inset: 0; z-index: -1; background: red;
+      filter: blur(1px); mask-image: linear-gradient(#0000001a 40%, #000000ff 66%);
+    }
+    #mask { left: 72px; top: 80px; mask-image: linear-gradient(to right, transparent, black); }
+    #mask div { position: absolute; inset: -8px; background: red; }
+    #mask div + div { inset: 10px 0; background: blue; }
+    #radial { left: 132px; top: 80px; mask-image: radial-gradient(circle 16px, black 30%, transparent 90%); }
   </style>
 </head>
 <body>
 <div id="target">
+  <div class="box" id="badge"></div>
   <div class="box" id="layers"><div></div><div></div></div>
+  <div class="box" id="mask"><div></div><div></div></div>
+  <div class="box" id="radial"></div>
 </div>
 <script>
   window.forceElement = document.getElementById("target");
@@ -29,7 +41,14 @@
           throw new Error(label + " @" + scale + "x: " + actual + " expected " + rgb);
         }
       }
+      var red = [255,0,0], blue = [0,0,255], white = [255,255,255];
+      pixel("isolated masked pseudo top", 32, 20, [26,0,229]);
+      pixel("isolated masked pseudo bottom", 32, 44, red);
       pixel("negative stack levels", 32, 145, [0,128,0]);
+      pixel("mask outside", 69, 100, white);
+      pixel("mask applied once to overlapping children", 92, 100, [125,125,255]);
+      pixel("radial center", 152, 100, blue);
+      pixel("radial corner", 135, 85, white);
     }
     check(canvas, 1);
     return html2canvas(window.forceElement, {scale: 2.5}).then(function (result) { check(result, 2.5); });
