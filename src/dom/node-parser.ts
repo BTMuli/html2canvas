@@ -11,10 +11,18 @@ import { SelectElementContainer } from "./elements/select-element-container";
 import { TextareaElementContainer } from "./elements/textarea-element-container";
 import { IFrameElementContainer } from "./replaced-elements/iframe-element-container";
 import { Context } from "../core/context";
-import { materializeTextOverflow } from "./text-overflow";
+import { materializeLineClamp, materializeTextOverflow } from "./text-overflow";
 import { OVERFLOW } from "../css/property-descriptors/overflow";
 
 const LIST_OWNERS = ["OL", "UL", "MENU"];
+
+const prepareText = (element: HTMLElement, styles: CSSParsedDeclaration): void => {
+  if (styles.lineClamp > 0) {
+    materializeLineClamp(element, styles.lineClamp);
+  } else if (styles.textOverflow === "ellipsis" && styles.overflowX !== OVERFLOW.VISIBLE) {
+    materializeTextOverflow(element);
+  }
+};
 
 const parseNodeTree = (
   context: Context,
@@ -46,13 +54,7 @@ const parseNodeTree = (
           }
 
           parent.elements.push(container);
-          if (
-            container.styles.textOverflow === "ellipsis" &&
-            container.styles.overflowX !== OVERFLOW.VISIBLE &&
-            isHTMLElementNode(childNode)
-          ) {
-            materializeTextOverflow(childNode);
-          }
+          if (isHTMLElementNode(childNode)) prepareText(childNode, container.styles);
           if (childNode.shadowRoot) {
             parseNodeTree(context, childNode.shadowRoot, container, root);
           } else if (
@@ -111,12 +113,7 @@ const createContainer = (context: Context, element: Element): ElementContainer =
 export const parseTree = (context: Context, element: HTMLElement): ElementContainer => {
   const container = createContainer(context, element);
   container.flags |= FLAGS.CREATES_REAL_STACKING_CONTEXT;
-  if (
-    container.styles.textOverflow === "ellipsis" &&
-    container.styles.overflowX !== OVERFLOW.VISIBLE
-  ) {
-    materializeTextOverflow(element);
-  }
+  prepareText(element, container.styles);
   parseNodeTree(context, element, container, container);
   return container;
 };

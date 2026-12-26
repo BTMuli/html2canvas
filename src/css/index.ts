@@ -135,6 +135,7 @@ export class CSSParsedDeclaration {
   fontWeight: ReturnType<typeof fontWeight.parse>;
   letterSpacing: ReturnType<typeof letterSpacing.parse>;
   lineBreak: ReturnType<typeof lineBreak.parse>;
+  lineClamp: number;
   lineHeight: CSSValue;
   listStyleImage: ReturnType<typeof listStyleImage.parse>;
   listStylePosition: ReturnType<typeof listStylePosition.parse>;
@@ -232,6 +233,10 @@ export class CSSParsedDeclaration {
     this.fontWeight = parse(context, fontWeight, declaration.fontWeight);
     this.letterSpacing = parse(context, letterSpacing, declaration.letterSpacing);
     this.lineBreak = parse(context, lineBreak, declaration.lineBreak);
+    this.lineClamp =
+      declaration.webkitBoxOrient === "vertical"
+        ? parseInt(declaration.webkitLineClamp, 10) || 0
+        : 0;
     this.lineHeight = parse(context, lineHeight, declaration.lineHeight);
     this.listStyleImage = parse(context, listStyleImage, declaration.listStyleImage);
     this.listStylePosition = parse(context, listStylePosition, declaration.listStylePosition);

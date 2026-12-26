@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>Multi-line clamp</title>
+  <script src="../test.js"></script>
+  <style>
+    body { margin: 0; }
+    #target { width: 240px; color: black; background: white; font: 20px/30px monospace; }
+    .row {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+      padding: 0 4px; overflow: hidden; overflow-wrap: anywhere;
+    }
+    .ref { display: block; -webkit-line-clamp: none; }
+    b { color: red; font-weight: normal; }
+  </style>
+</head>
+<body>
+<div id="target">
+  <div class="row">公告卡片标题需要完整显示省略号</div>
+  <div class="row ref">公告卡片标题需要完整显…</div>
+  <div class="row"><b>公告</b>卡片标题需要完整显示省略号</div>
+  <div class="row ref"><b>公告</b>卡片标题需要完整显…</div>
+  <div class="row">公告卡片标题内容刚好两行</div>
+  <div class="row ref">公告卡片标题内容刚好两行</div>
+  <div class="row">短标题</div>
+  <div class="row ref">短标题</div>
+  <div class="row">通知<br>需要完整显示省略号</div>
+  <div class="row ref">通知<br>需要完整显…</div>
+  <div class="row"><b>公告卡片标题内容刚好两行</b></div>
+  <div class="row ref"><b>公告卡片标题内容刚好两行</b></div>
+</div>
+<script>
+  window.forceElement = document.getElementById("target");
+  window.h2cOptions = {scale: 1};
+  var rows = document.querySelectorAll(".row");
+  var measure = document.createRange();
+  measure.setStart(rows[1].firstChild, 0);
+  measure.setEnd(rows[1].firstChild, 6);
+  var width = measure.getBoundingClientRect().width + 1;
+  for (var i = 0; i < rows.length; i++) rows[i].style.width = width + "px";
+  window.h2cAssert = function (canvas) {
+    function check(result, scale) {
+      var ctx = result.getContext("2d"), root = window.forceElement.getBoundingClientRect();
+      function pixels(row) {
+        var box = row.getBoundingClientRect();
+        return ctx.getImageData(0, (box.top-root.top)*scale, box.width*scale, box.height*scale).data;
+      }
+      for (var i = 0; i < rows.length; i+=2) {
+        var a = pixels(rows[i]), b = pixels(rows[i+1]), differences = 0;
+        if (a.length !== b.length) throw new Error("line count changed for case " + i/2);
+        for (var j = 0; j < a.length; j+=4) {
+          if (Math.abs(a[j]-b[j]) > 10 || Math.abs(a[j+1]-b[j+1]) > 10) differences++;
+        }
+        if (differences > 8) throw new Error("case " + i/2 + " @" + scale + "x: " + differences + " differing pixels");
+      }
+      if (rows[0].textContent !== "公告卡片标题需要完整显示省略号") throw new Error("live text changed");
+    }
+    check(canvas, 1);
+    return html2canvas(window.forceElement, {scale: 2}).then(function (result) { check(result, 2); });
+  };
+</script>
+</body>
+</html>

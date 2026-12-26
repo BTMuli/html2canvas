@@ -38,6 +38,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 - left
 - letter-spacing
 - line-break
+- -webkit-line-clamp (horizontal, vertically oriented WebKit boxes)
 - list-style
   - list-style-image
   - list-style-position
@@ -77,7 +78,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 
 ## Modern rendering details
 
-- **Text overflow:** a clipped horizontal single line with `text-overflow: ellipsis` preserves complete graphemes and inline-level content. The fitted text and ellipsis are materialized only in the cloned document, using the browser's measured text geometry; the live element's text and layout are not modified. Both left-to-right and right-to-left inline-end truncation are supported. Multi-line, vertical, and complex overflowing line layouts fall back to clipping.
+- **Text overflow:** horizontal `text-overflow: ellipsis` supports single-line left-to-right and right-to-left text. For `-webkit-line-clamp`, the renderer measures the last visible line and reserves space for an ellipsis only when more lines follow. Both paths shorten the cloned document at grapheme or inline-box boundaries. Vertical writing and complex layouts with nested blocks, floats or positioned children fall back to clipping.
 
 - **Polygon clipping:** `polygon()` clips the element and its descendants, including pseudo-elements. Coordinates support computed pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. Both `nonzero` and `evenodd` fill rules are supported. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. Other shapes and SVG clip references are ignored.
 - **Color:** supports modern RGB/HSL syntax, Lab, LCH, OKLab, OKLCH and `color()` spaces (`srgb`, `srgb-linear`, `display-p3`, `display-p3-linear`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz`, `xyz-d50`, `xyz-d65`). Results are converted to 8-bit sRGB and clipped to its gamut.

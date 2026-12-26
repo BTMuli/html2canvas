@@ -17,7 +17,12 @@ const ATOMIC_TAGS = [
 ];
 
 // Inline formatting units: text graphemes and indivisible inline-level boxes.
-const collectBoundaries = (element: Element, view: Window, result: Boundary[]): boolean => {
+const collectBoundaries = (
+  element: Element,
+  view: Window,
+  result: Boundary[],
+  multiline = false,
+): boolean => {
   for (let index = 0; index < element.childNodes.length; index++) {
     const child = element.childNodes[index];
     if (child.nodeType === Node.TEXT_NODE) {
@@ -38,11 +43,12 @@ const collectBoundaries = (element: Element, view: Window, result: Boundary[]): 
         return false;
       }
       const tag = childElement.tagName.toUpperCase();
-      if (tag === "BR" || tag === "WBR") return false;
-      if (ATOMIC_TAGS.indexOf(tag) !== -1 || style.display.indexOf("inline-") === 0) {
+      const lineBreak = tag === "BR" || tag === "WBR";
+      if (lineBreak && !multiline) return false;
+      if (lineBreak || ATOMIC_TAGS.indexOf(tag) !== -1 || style.display.indexOf("inline-") === 0) {
         result.push({ node: element, offset: index + 1 });
       } else if (style.display === "inline" || style.display === "contents") {
-        if (!collectBoundaries(childElement, view, result)) return false;
+        if (!collectBoundaries(childElement, view, result, multiline)) return false;
       } else {
         // A nested block establishes its own line formatting context.
         return false;
@@ -57,9 +63,13 @@ const measureEllipsis = (element: HTMLElement, style: CSSStyleDeclaration): numb
   if (!ctx) return 0;
   ctx.font =
     style.font ||
-    [style.fontStyle, style.fontVariant, style.fontWeight, style.fontSize, style.fontFamily].join(
-      " ",
-    );
+    [
+      style.fontStyle,
+      style.fontVariantCaps === "small-caps" ? "small-caps" : "normal",
+      style.fontWeight,
+      style.fontSize,
+      style.fontFamily,
+    ].join(" ");
   return ctx.measureText("…").width + numeric(style.letterSpacing);
 };
 
@@ -141,9 +151,91 @@ export const materializeTextOverflow = (element: HTMLElement): void => {
   // re-center default button text or move it to the opposite edge.
   element.style.setProperty("text-align", rtl ? "right" : "left", "important");
 
-  const end = low > 0 ? boundaries[low - 1] : { node: element, offset: 0 };
+  truncate(element, range, boundaries[low - 1]);
+};
+
+const truncate = (
+  element: HTMLElement,
+  range: Range,
+  end: Boundary = { node: element, offset: 0 },
+): void => {
   range.setStart(end.node, end.offset);
   range.setEnd(element, element.childNodes.length);
   range.deleteContents();
   element.appendChild(element.ownerDocument.createTextNode("…"));
+};
+
+// Inline elements and native clamp ellipses can produce overlapping rects.
+// Count distinct line boxes, not rects, and keep only the last line's extent.
+const measureLines = (range: Range, limit: number) => {
+  let lines = 0,
+    top = 0,
+    bottom = 0,
+    left = 0,
+    right = 0;
+  // A wrapped inline's own fragments can precede its text fragments in DOM order.
+  const rects = Array.from(range.getClientRects()).sort((a, b) => a.top - b.top);
+  for (let i = 0; i < rects.length; i++) {
+    const rect = rects[i];
+    if (!rect.height) continue;
+    if (!lines || rect.top >= bottom || rect.bottom <= top) {
+      if (++lines > limit) break;
+      ({ top, bottom, left, right } = rect);
+    } else {
+      top = Math.max(top, rect.top);
+      bottom = Math.min(bottom, rect.bottom);
+      left = Math.min(left, rect.left);
+      right = Math.max(right, rect.right);
+    }
+  }
+  return { lines, width: right - left };
+};
+
+export const materializeLineClamp = (element: HTMLElement, lines: number): void => {
+  const view = element.ownerDocument.defaultView;
+  if (!view || lines < 1 || !element.clientWidth) return;
+  const style = view.getComputedStyle(element);
+  if (style.writingMode && style.writingMode !== "horizontal-tb") return;
+  if (["flow-root", "-webkit-box", "-webkit-inline-box", "inline-block"].indexOf(style.display) < 0)
+    return;
+  const range = element.ownerDocument.createRange();
+  range.selectNodeContents(element);
+  if (measureLines(range, lines).lines <= lines) return;
+
+  const boundaries: Boundary[] = [];
+  if (!collectBoundaries(element, view, boundaries, true) || !boundaries.length) return;
+  const width =
+    element.getBoundingClientRect().width -
+    numeric(style.borderLeftWidth) -
+    numeric(style.borderRightWidth) -
+    numeric(style.paddingLeft) -
+    numeric(style.paddingRight);
+  const ellipsis = measureEllipsis(element, style);
+  if (!(ellipsis > 0 && width >= ellipsis)) return;
+
+  // Measure prefixes in the original line layout so a shortened word cannot
+  // change where earlier lines broke during the search.
+  let low = 0,
+    high = boundaries.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    const end = boundaries[mid - 1];
+    range.setEnd(end.node, end.offset);
+    const prefix = measureLines(range, lines);
+    if (
+      prefix.lines < lines ||
+      (prefix.lines === lines && prefix.width + ellipsis <= width + 0.01)
+    ) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  const usedWidth = style.width,
+    usedHeight = style.height;
+  element.style.setProperty("width", usedWidth, "important");
+  element.style.setProperty("height", usedHeight, "important");
+  element.style.setProperty("-webkit-line-clamp", "none", "important");
+  element.style.setProperty("text-overflow", "clip", "important");
+  truncate(element, range, boundaries[low - 1]);
 };
