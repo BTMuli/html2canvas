@@ -42,7 +42,6 @@ describe("computed polygon clip paths", () => {
     undefined,
     "none",
     "url(#mask)",
-    "inset(50%)",
     "circle(50%)",
     "polygon()",
     "polygon(0 0, 100% 0, 50%)",
@@ -53,4 +52,48 @@ describe("computed polygon clip paths", () => {
   ])("ignores unsupported or invalid shapes without partial clipping: %s", (value) => {
     expect(parseClipPath(value)).toBeNull();
   });
+});
+
+describe("computed inset clip paths", () => {
+  it("expands one to four inset offsets and preserves mixed units", () => {
+    expect(parseClipPath("inset(10px 20% 30px 40%) content-box")).toMatchObject({
+      type: "inset",
+      box: "content-box",
+      insets: [
+        { fraction: 0, px: 10 },
+        { fraction: 0.2, px: 0 },
+        { fraction: 0, px: 30 },
+        { fraction: 0.4, px: 0 },
+      ],
+    });
+    expect(parseClipPath("padding-box inset(5% 12px)")).toMatchObject({
+      type: "inset",
+      box: "padding-box",
+      insets: [
+        { fraction: 0.05, px: 0 },
+        { fraction: 0, px: 12 },
+        { fraction: 0.05, px: 0 },
+        { fraction: 0, px: 12 },
+      ],
+    });
+  });
+
+  it("parses separate horizontal and vertical rounded radii", () => {
+    expect(parseClipPath("inset(8px round 10% 12px / 4px 6%)")).toMatchObject({
+      type: "inset",
+      radii: [
+        { x: { fraction: 0.1, px: 0 }, y: { fraction: 0, px: 4 } },
+        { x: { fraction: 0, px: 12 }, y: { fraction: 0.06, px: 0 } },
+        { x: { fraction: 0.1, px: 0 }, y: { fraction: 0, px: 4 } },
+        { x: { fraction: 0, px: 12 }, y: { fraction: 0.06, px: 0 } },
+      ],
+    });
+  });
+
+  it.each(["inset()", "inset(1px 2px 3px 4px 5px)", "inset(1px round)", "inset(1px round 2px /)"])(
+    "rejects malformed inset syntax: %s",
+    (value) => {
+      expect(parseClipPath(value)).toBeNull();
+    },
+  );
 });

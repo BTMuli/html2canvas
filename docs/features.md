@@ -22,7 +22,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 - bottom
 - box-sizing
 - box-shadow
-- clip-path (including `-webkit-clip-path`, limited to `polygon()`)
+- clip-path (including `-webkit-clip-path`, limited to `polygon()` and `inset()`)
 - content
 - color (including modern color functions; see below)
 - display
@@ -88,8 +88,9 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 - **Tabular figures:** the renderer sets the canvas's numeric font variant while resolving its font. Chromium uses the font's OpenType features for the actual glyphs and advances. Engines that ignore this style on canvas use their default digits.
 - **Collapsed borders:** shared table edges are resolved along the browser's cell grid, including spanning cells, competing widths, line styles and hidden edges. Complex intersections and independently positioned or transformed rows can differ from native tables.
 - **Masks:** a single gradient uses the border box and masks the filtered element and its descendants together. Image URLs, multiple layers, luminance masks and custom mask sizing, positioning or repetition are outside this implementation.
+- **Inset clipping:** `inset()` accepts one to four offsets and optional `round` radii, including separate horizontal and vertical radii. An empty inset such as `inset(50%)` hides the entire subtree.
 
-- **Polygon clipping:** `polygon()` clips the element and its descendants, including pseudo-elements. Coordinates support computed pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. Both `nonzero` and `evenodd` fill rules are supported. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. Other shapes and SVG clip references are ignored.
+- **Polygon clipping:** `polygon()` clips the element and its descendants, including pseudo-elements. Both `nonzero` and `evenodd` fill rules are supported. Both shapes accept computed pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. Other shapes and SVG clip references are ignored.
 - **Color:** supports modern RGB/HSL syntax, Lab, LCH, OKLab, OKLCH and `color()` spaces (`srgb`, `srgb-linear`, `display-p3`, `display-p3-linear`, `a98-rgb`, `prophoto-rgb`, `rec2020`, `xyz`, `xyz-d50`, `xyz-d65`). Results are converted to 8-bit sRGB and clipped to its gamut.
 - **Color mixing:** the parser handles two-color `color-mix()` expressions in `srgb`, `srgb-linear` and `oklab`, including nested mixes, percentage weights and premultiplied alpha. For example, `color-mix(in srgb, red 30%, transparent)` preserves red at 30% opacity. CSS declarations use the browser's computed styles. A `color-mix()` passed as the `backgroundColor` option is resolved in the cloned element's context first. Custom properties, `currentColor`, calculated weights and other interpolation methods require browser support and a supported computed color format.
 - **Filters:** `filter` and `backdrop-filter` support `blur()`, `brightness()`, `contrast()`, `drop-shadow()`, `grayscale()`, `hue-rotate()`, `invert()`, `opacity()`, `saturate()` and `sepia()` in declaration order. Foreground filters operate on the composited element and its descendants. Backdrop filters sample already-painted content and clip it to the panel border shape. When native Canvas filters are unavailable, the renderer approximates the effects in 8-bit sRGB on readable canvases and leaves tainted layers unfiltered. Complex backdrop roots, transformed boundaries and non-uniform scaling may differ from browser rendering.

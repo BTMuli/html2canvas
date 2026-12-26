@@ -30,7 +30,7 @@ import {
   borderRightWidth,
   borderTopWidth,
 } from "./property-descriptors/border-width";
-import { parseClipPath, PolygonClip } from "./property-descriptors/clip-path";
+import { parseClipPath, ClipPath } from "./property-descriptors/clip-path";
 import { parseMaskImage } from "./property-descriptors/mask-image";
 import { color } from "./property-descriptors/color";
 import { direction } from "./property-descriptors/direction";
@@ -125,7 +125,7 @@ export class CSSParsedDeclaration {
   borderBottomWidth: ReturnType<typeof borderBottomWidth.parse>;
   borderLeftWidth: ReturnType<typeof borderLeftWidth.parse>;
   boxShadow: ReturnType<typeof boxShadow.parse>;
-  clipPath: PolygonClip | null;
+  clipPath: ClipPath | null;
   color: Color;
   direction: ReturnType<typeof direction.parse>;
   display: ReturnType<typeof display.parse>;

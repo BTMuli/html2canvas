@@ -19,6 +19,7 @@ import { createCounterText } from "../css/types/functions/counter";
 import { POSITION } from "../css/property-descriptors/position";
 import { contentBox, paddingBox } from "./box-sizing";
 import { Vector } from "./vector";
+import { insetPath } from "./inset";
 import { CollapsedBorders, prepareCollapsedBorders } from "./collapsed-borders";
 
 export class StackingContext {
@@ -85,13 +86,16 @@ export class ElementPaint {
           : clipPath.box === "padding-box"
             ? paddingBox(container)
             : container.bounds;
-      const path = clipPath.points.map(
-        ([x, y]) =>
-          new Vector(
-            box.left + box.width * x.fraction + x.px,
-            box.top + box.height * y.fraction + y.px,
-          ),
-      );
+      const path =
+        "insets" in clipPath
+          ? insetPath(clipPath, box)
+          : clipPath.points.map(
+              ([x, y]) =>
+                new Vector(
+                  box.left + box.width * x.fraction + x.px,
+                  box.top + box.height * y.fraction + y.px,
+                ),
+            );
       this.clipPath = new ClipEffect(
         path,
         EffectTarget.BACKGROUND_BORDERS | EffectTarget.CONTENT,

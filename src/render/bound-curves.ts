@@ -360,14 +360,14 @@ export class BoundCurves {
   }
 }
 
-enum CORNER {
+export enum CORNER {
   TOP_LEFT = 0,
   TOP_RIGHT = 1,
   BOTTOM_RIGHT = 2,
   BOTTOM_LEFT = 3,
 }
 
-const getCurvePoints = (
+export const getCurvePoints = (
   x: number,
   y: number,
   r1: number,
