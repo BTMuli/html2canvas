@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Text overflow ellipsis</title>
+  <script src="../test.js"></script>
+  <style>
+    body { margin: 0; }
+    #target { width: 220px; color: #000; background: #fff; font: 20px monospace; }
+    .sample {
+      display: block;
+      box-sizing: content-box;
+      width: 6.4ch;
+      height: 30px;
+      padding: 0 4px;
+      overflow: hidden;
+      font: inherit;
+      line-height: 30px;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      background: #fff;
+      border: 0;
+      color: inherit;
+    }
+    .sample b { color: #d00000; font-weight: normal; }
+    .clip { text-overflow: clip; }
+    .short { width: 7ch; }
+    .rtl { direction: rtl; text-align: right; }
+    .fit { width: fit-content; max-width: 6.4ch; text-align: center; }
+    .dot { display: inline-block; width: 12px; height: 12px; background: #0077cc; }
+    .spacing { letter-spacing: 2px; width: calc(6.4ch + 12px); }
+    .reference { text-overflow: clip; }
+  </style>
+</head>
+<body>
+<div id="target">
+  <div id="plain" class="sample">ABCDEFGHIJK</div>
+  <div id="plain-ref" class="sample reference">ABCD…</div>
+  <div id="nested" class="sample"><b>ABC</b>DEFGHIJK</div>
+  <div id="nested-ref" class="sample reference"><b>ABC</b>D…</div>
+  <div id="short" class="sample short">ABC</div>
+  <div id="short-ref" class="sample short reference">ABC</div>
+  <div id="clip" class="sample clip">ABCDEFGHIJK</div>
+  <div id="clip-ref" class="sample reference">ABCDEFGHIJK</div>
+  <button id="fit" class="sample fit">ABCDEFGHIJK</button>
+  <div id="fit-ref" class="sample reference">ABCD…</div>
+  <div id="spacing" class="sample spacing">ABCDEFGHIJK</div>
+  <div id="spacing-ref" class="sample spacing reference">ABCD…</div>
+  <div id="rtl" class="sample rtl">אבגדהוזחטיכלמנס</div>
+  <div id="rtl-ref" class="sample rtl reference">אבגד…</div>
+  <div id="chinese" class="sample">公告卡片标题需要显示省略号而不是截断文本</div>
+  <div id="chinese-ref" class="sample reference">公告卡片…</div>
+  <div id="atomic" class="sample">AB<span class="dot"></span>CDEFGHIJK</div>
+  <div id="atomic-ref" class="sample reference">AB<span class="dot"></span>C…</div>
+  <div id="grapheme" class="sample">A👩‍💻BCDEFGHIJK</div>
+  <div id="grapheme-ref" class="sample reference">A👩‍💻B…</div>
+</div>
+<script>
+window.forceElement=document.getElementById("target");
+// Size the box between the known prefix plus ellipsis and the next character,
+// making the expected string independent of the platform's monospace font.
+["plain","nested","fit","spacing","rtl","chinese","atomic","grapheme"].forEach(function(id){
+  var sample=document.getElementById(id),ref=document.getElementById(id+"-ref");
+  var range=document.createRange();range.selectNodeContents(ref);
+  var width=range.getBoundingClientRect().width+2;
+  ref.style.width=width+"px";
+  if(id==="fit")sample.style.maxWidth=width+"px";
+  else sample.style.width=width+"px";
+});
+window.h2cOptions={scale:1};
+window.h2cAssert=function(canvas){
+  function compare(result,scale){
+    var ctx=result.getContext("2d"),root=window.forceElement.getBoundingClientRect();
+    ["plain","nested","short","clip","fit","spacing","rtl","chinese","atomic","grapheme"].forEach(function(id){
+      var a=document.getElementById(id).getBoundingClientRect(), b=document.getElementById(id+"-ref").getBoundingClientRect();
+      var width=Math.min(Math.round(a.width*scale),Math.round(b.width*scale)),height=Math.round(a.height*scale);
+      var x=ctx.getImageData(Math.round((a.left-root.left)*scale),Math.round((a.top-root.top)*scale),width,height).data;
+      var y=ctx.getImageData(Math.round((b.left-root.left)*scale),Math.round((b.top-root.top)*scale),width,height).data;
+      var different=0;
+      for(var i=0;i<x.length;i+=4){if(Math.max(Math.abs(x[i]-y[i]),Math.abs(x[i+1]-y[i+1]),Math.abs(x[i+2]-y[i+2]))>12)different++;}
+      if(different>Math.max(5,Math.round(width*height*0.012)))throw new Error(id+" @"+scale+"x: "+different+" differing pixels");
+    });
+  }
+  compare(canvas,1);
+  return html2canvas(window.forceElement,{scale:2.5}).then(function(result){compare(result,2.5);});
+};
+</script>
+</body>
+</html>

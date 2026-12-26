@@ -162,6 +162,7 @@ export class CSSParsedDeclaration {
   textDecorationThickness: ReturnType<typeof textDecorationThickness.parse>;
   textUnderlineOffset: ReturnType<typeof textUnderlineOffset.parse>;
   textUnderlinePosition: ReturnType<typeof textUnderlinePosition.parse>;
+  textOverflow: string;
   textShadow: ReturnType<typeof textShadow.parse>;
   textTransform: ReturnType<typeof textTransform.parse>;
   transform: ReturnType<typeof transform.parse>;
@@ -275,6 +276,7 @@ export class CSSParsedDeclaration {
       textUnderlinePosition,
       declaration.textUnderlinePosition,
     );
+    this.textOverflow = declaration.textOverflow || "clip";
     this.textShadow = parse(context, textShadow, declaration.textShadow);
     this.textTransform = parse(context, textTransform, declaration.textTransform);
     this.transform = parse(context, transform, declaration.transform);

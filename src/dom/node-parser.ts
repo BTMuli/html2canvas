@@ -11,6 +11,8 @@ import { SelectElementContainer } from "./elements/select-element-container";
 import { TextareaElementContainer } from "./elements/textarea-element-container";
 import { IFrameElementContainer } from "./replaced-elements/iframe-element-container";
 import { Context } from "../core/context";
+import { materializeTextOverflow } from "./text-overflow";
+import { OVERFLOW } from "../css/property-descriptors/overflow";
 
 const LIST_OWNERS = ["OL", "UL", "MENU"];
 
@@ -44,6 +46,13 @@ const parseNodeTree = (
           }
 
           parent.elements.push(container);
+          if (
+            container.styles.textOverflow === "ellipsis" &&
+            container.styles.overflowX !== OVERFLOW.VISIBLE &&
+            isHTMLElementNode(childNode)
+          ) {
+            materializeTextOverflow(childNode);
+          }
           if (childNode.shadowRoot) {
             parseNodeTree(context, childNode.shadowRoot, container, root);
           } else if (
@@ -102,6 +111,12 @@ const createContainer = (context: Context, element: Element): ElementContainer =
 export const parseTree = (context: Context, element: HTMLElement): ElementContainer => {
   const container = createContainer(context, element);
   container.flags |= FLAGS.CREATES_REAL_STACKING_CONTEXT;
+  if (
+    container.styles.textOverflow === "ellipsis" &&
+    container.styles.overflowX !== OVERFLOW.VISIBLE
+  ) {
+    materializeTextOverflow(element);
+  }
   parseNodeTree(context, element, container, container);
   return container;
 };
