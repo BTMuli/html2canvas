@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Isolated layers and compositing</title>
+  <script src="../test.js"></script>
+  <style>
+    body { margin: 0; }
+    #target { position: relative; width: 340px; height: 170px; background: white; }
+    .box { position: absolute; top: 12px; width: 40px; height: 40px; background: blue; }
+    #layers { left: 12px; top: 126px; isolation: isolate; }
+    #layers div { position: absolute; inset: 0; z-index: -2; background: red; }
+    #layers div + div { z-index: -1; background: green; }
+  </style>
+</head>
+<body>
+<div id="target">
+  <div class="box" id="layers"><div></div><div></div></div>
+</div>
+<script>
+  window.forceElement = document.getElementById("target");
+  window.h2cOptions = {scale: 1};
+  window.h2cAssert = function (canvas) {
+    function check(result, scale) {
+      var ctx = result.getContext("2d");
+      function pixel(label, x, y, rgb) {
+        var actual = ctx.getImageData(Math.floor(x*scale), Math.floor(y*scale), 1, 1).data;
+        if (rgb.some(function (v, i) { return Math.abs(v - actual[i]) > 10; })) {
+          throw new Error(label + " @" + scale + "x: " + actual + " expected " + rgb);
+        }
+      }
+      pixel("negative stack levels", 32, 145, [0,128,0]);
+    }
+    check(canvas, 1);
+    return html2canvas(window.forceElement, {scale: 2.5}).then(function (result) { check(result, 2.5); });
+  };
+</script>
+</body>
+</html>

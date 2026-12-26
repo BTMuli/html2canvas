@@ -37,6 +37,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
   - font-variant-numeric (including `tabular-nums` on supporting browsers and fonts)
   - font-weight
 - height
+- isolation (`isolate` creates a stacking context)
 - left
 - letter-spacing
 - line-break

@@ -184,41 +184,15 @@ const parseStackTree = (
 
       const stack = new StackingContext(paintContainer);
 
-      if (
-        child.styles.isPositioned() ||
-        child.styles.opacity < 1 ||
-        child.styles.isTransformed() ||
-        child.styles.clipPath !== null ||
-        child.styles.hasFilters()
-      ) {
+      if (child.styles.isPositioned() || child.styles.createsStackingContext()) {
         const order = child.styles.zIndex.order;
-        if (order < 0) {
-          let index = 0;
-
-          parentStack.negativeZIndex.some((current, i) => {
-            if (order > current.element.container.styles.zIndex.order) {
-              index = i;
-              return false;
-            } else if (index > 0) {
-              return true;
-            }
-
-            return false;
-          });
-          parentStack.negativeZIndex.splice(index, 0, stack);
-        } else if (order > 0) {
-          let index = 0;
-          parentStack.positiveZIndex.some((current, i) => {
-            if (order >= current.element.container.styles.zIndex.order) {
-              index = i + 1;
-              return false;
-            } else if (index > 0) {
-              return true;
-            }
-
-            return false;
-          });
-          parentStack.positiveZIndex.splice(index, 0, stack);
+        if (order !== 0) {
+          const siblings = order < 0 ? parentStack.negativeZIndex : parentStack.positiveZIndex;
+          // Keep equal stack levels in DOM order, including isolated negative layers.
+          const index = siblings.findIndex(
+            (current) => current.element.container.styles.zIndex.order > order,
+          );
+          siblings.splice(index < 0 ? siblings.length : index, 0, stack);
         } else {
           parentStack.zeroOrAutoZIndexOrTransformedOrOpacity.push(stack);
         }

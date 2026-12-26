@@ -135,6 +135,7 @@ export class CSSParsedDeclaration {
   fontVariant: ReturnType<typeof fontVariant.parse>;
   fontVariantNumeric: string;
   fontWeight: ReturnType<typeof fontWeight.parse>;
+  isolation: string;
   letterSpacing: ReturnType<typeof letterSpacing.parse>;
   lineBreak: ReturnType<typeof lineBreak.parse>;
   lineClamp: number;
@@ -235,6 +236,7 @@ export class CSSParsedDeclaration {
     this.fontVariant = parse(context, fontVariant, declaration.fontVariant);
     this.fontVariantNumeric = declaration.fontVariantNumeric || "normal";
     this.fontWeight = parse(context, fontWeight, declaration.fontWeight);
+    this.isolation = declaration.isolation || "auto";
     this.letterSpacing = parse(context, letterSpacing, declaration.letterSpacing);
     this.lineBreak = parse(context, lineBreak, declaration.lineBreak);
     this.lineClamp =
@@ -319,6 +321,16 @@ export class CSSParsedDeclaration {
 
   hasFilters(): boolean {
     return this.filters.length > 0 || this.backdropFilters.length > 0;
+  }
+
+  createsStackingContext(): boolean {
+    return (
+      this.opacity < 1 ||
+      this.isTransformed() ||
+      this.clipPath !== null ||
+      this.isolation === "isolate" ||
+      this.hasFilters()
+    );
   }
 
   isTransformed(): boolean {
