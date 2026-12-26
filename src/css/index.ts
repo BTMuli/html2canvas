@@ -68,6 +68,12 @@ import { opacity } from "./property-descriptors/opacity";
 import { objectFit } from "./property-descriptors/object-fit";
 import { textDecorationColor } from "./property-descriptors/text-decoration-color";
 import { textDecorationLine } from "./property-descriptors/text-decoration-line";
+import {
+  textDecorationStyle,
+  textDecorationThickness,
+  textUnderlineOffset,
+  textUnderlinePosition,
+} from "./property-descriptors/text-decoration";
 import { isLengthPercentage, LengthPercentage, ZERO_LENGTH } from "./types/length-percentage";
 import { fontFamily } from "./property-descriptors/font-family";
 import { fontSize } from "./property-descriptors/font-size";
@@ -150,6 +156,10 @@ export class CSSParsedDeclaration {
   textAlign: ReturnType<typeof textAlign.parse>;
   textDecorationColor: Color;
   textDecorationLine: ReturnType<typeof textDecorationLine.parse>;
+  textDecorationStyle: ReturnType<typeof textDecorationStyle.parse>;
+  textDecorationThickness: ReturnType<typeof textDecorationThickness.parse>;
+  textUnderlineOffset: ReturnType<typeof textUnderlineOffset.parse>;
+  textUnderlinePosition: ReturnType<typeof textUnderlinePosition.parse>;
   textShadow: ReturnType<typeof textShadow.parse>;
   textTransform: ReturnType<typeof textTransform.parse>;
   transform: ReturnType<typeof transform.parse>;
@@ -245,6 +255,18 @@ export class CSSParsedDeclaration {
       context,
       textDecorationLine,
       declaration.textDecorationLine ?? declaration.textDecoration,
+    );
+    this.textDecorationStyle = parse(context, textDecorationStyle, declaration.textDecorationStyle);
+    this.textDecorationThickness = parse(
+      context,
+      textDecorationThickness,
+      declaration.textDecorationThickness,
+    );
+    this.textUnderlineOffset = parse(context, textUnderlineOffset, declaration.textUnderlineOffset);
+    this.textUnderlinePosition = parse(
+      context,
+      textUnderlinePosition,
+      declaration.textUnderlinePosition,
     );
     this.textShadow = parse(context, textShadow, declaration.textShadow);
     this.textTransform = parse(context, textTransform, declaration.textTransform);

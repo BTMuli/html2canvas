@@ -76,6 +76,8 @@ import { Renderer } from "../renderer";
 import { Context } from "../../core/context";
 import { DIRECTION } from "../../css/property-descriptors/direction";
 import { blurCanvas } from "../blur";
+import { decorationLength } from "../text-decoration";
+import { TextDecorationStyle } from "../../css/property-descriptors/text-decoration";
 
 export type RenderConfigurations = RenderOptions & {
   backgroundColor: Color | null;
@@ -356,42 +358,6 @@ export class CanvasRenderer extends Renderer {
               this.ctx.shadowBlur = 0;
             }
 
-            if (styles.textDecorationLine.length) {
-              this.ctx.fillStyle = asString(styles.textDecorationColor || styles.color);
-              styles.textDecorationLine.forEach((textDecorationLine) => {
-                switch (textDecorationLine) {
-                  case TEXT_DECORATION_LINE.UNDERLINE:
-                    // Draws a line at the baseline of the font
-                    // TODO As some browsers display the line as more than 1px if the font-size is big,
-                    // need to take that into account both in position and size
-                    this.ctx.fillRect(
-                      text.bounds.left,
-                      Math.round(text.bounds.top + baseline),
-                      text.bounds.width,
-                      1,
-                    );
-
-                    break;
-                  case TEXT_DECORATION_LINE.OVERLINE:
-                    this.ctx.fillRect(
-                      text.bounds.left,
-                      Math.round(text.bounds.top),
-                      text.bounds.width,
-                      1,
-                    );
-                    break;
-                  case TEXT_DECORATION_LINE.LINE_THROUGH:
-                    // TODO try and find exact position for line-through
-                    this.ctx.fillRect(
-                      text.bounds.left,
-                      Math.ceil(text.bounds.top + middle),
-                      text.bounds.width,
-                      1,
-                    );
-                    break;
-                }
-              });
-            }
             break;
           case PAINT_ORDER_LAYER.STROKE:
             if (styles.webkitTextStrokeWidth && text.text.trim().length) {
@@ -408,6 +374,135 @@ export class CanvasRenderer extends Renderer {
         }
       });
     });
+    this.renderTextDecorations(text, styles, baseline, middle);
+  }
+
+  private renderTextDecorations(
+    text: TextContainer,
+    styles: CSSParsedDeclaration,
+    baseline: number,
+    middle: number,
+  ): void {
+    if (!styles.textDecorationLine.length) return;
+    const fontSize = styles.fontSize.number;
+    // Auto follows the font size rather than drawing a fixed one-pixel line.
+    const requestedThickness = decorationLength(
+      styles.textDecorationThickness,
+      fontSize,
+      Math.max(1, fontSize / 10),
+    );
+    const thickness = Math.max(
+      1,
+      styles.textDecorationThickness === null
+        ? Math.floor(requestedThickness)
+        : Math.round(requestedThickness),
+    );
+    const offset = Math.round(
+      decorationLength(styles.textUnderlineOffset, fontSize, Math.ceil(requestedThickness / 2)),
+    );
+    const metrics = this.ctx.measureText("Hg");
+    const descent = Number.isFinite(metrics.fontBoundingBoxDescent)
+      ? metrics.fontBoundingBoxDescent
+      : Math.max(0, fontSize / 5);
+
+    // Join adjacent word/space fragments so dashes and waves do not restart per word.
+    const fragments: Bounds[] = [];
+    text.textBounds.forEach(({ bounds }) => {
+      if (bounds.width <= 0 || bounds.height <= 0) return;
+      const previous = fragments[fragments.length - 1];
+      if (
+        previous &&
+        Math.abs(previous.top - bounds.top) < 0.5 &&
+        Math.abs(previous.height - bounds.height) < 0.5 &&
+        Math.abs(previous.left + previous.width - bounds.left) < 0.5
+      ) {
+        fragments[fragments.length - 1] = new Bounds(
+          previous.left,
+          previous.top,
+          bounds.left + bounds.width - previous.left,
+          previous.height,
+        );
+      } else {
+        fragments.push(bounds);
+      }
+    });
+
+    this.ctx.save();
+    this.ctx.fillStyle = this.ctx.strokeStyle = asString(styles.textDecorationColor);
+    fragments.forEach((bounds) => {
+      styles.textDecorationLine.forEach((line) => {
+        let top: number;
+        switch (line) {
+          case TEXT_DECORATION_LINE.UNDERLINE:
+            // FontMetrics includes a one-pixel baseline marker. Under-positioned
+            // lines instead start below the font's descent box.
+            top = bounds.top + baseline + (styles.textUnderlinePosition ? descent : -1) + offset;
+            break;
+          case TEXT_DECORATION_LINE.OVERLINE:
+            top = bounds.top - thickness;
+            break;
+          case TEXT_DECORATION_LINE.LINE_THROUGH:
+            top = bounds.top + middle;
+            break;
+          default:
+            return;
+        }
+        this.renderDecorationLine(bounds, top, thickness, styles.textDecorationStyle);
+      });
+    });
+    this.ctx.restore();
+  }
+
+  private renderDecorationLine(
+    bounds: Bounds,
+    top: number,
+    thickness: number,
+    style: TextDecorationStyle,
+  ): void {
+    const { left, width } = bounds;
+    if (style === "solid" || style === "double") {
+      this.ctx.fillRect(left, top, width, thickness);
+      if (style === "double") {
+        this.ctx.fillRect(left, top + thickness + Math.max(1, thickness / 3), width, thickness);
+      }
+      return;
+    }
+    this.ctx.save();
+    this.ctx.lineWidth = thickness;
+    this.ctx.beginPath();
+    const center = top + (style === "wavy" ? thickness * 1.5 : thickness / 2);
+    if (style === "wavy") {
+      const amplitude = (thickness * 4) / 3;
+      const halfWave = Math.max(2, thickness * 2);
+      this.ctx.rect(left, top, width, thickness * 3);
+      this.ctx.clip();
+      this.ctx.beginPath();
+      this.ctx.moveTo(left, center);
+      for (let x = left, sign = -1; x < left + width; x += halfWave, sign *= -1) {
+        this.ctx.bezierCurveTo(
+          x + halfWave / 3,
+          center + sign * amplitude,
+          x + (halfWave * 2) / 3,
+          center + sign * amplitude,
+          x + halfWave,
+          center,
+        );
+      }
+    } else {
+      const roundDots = style === "dotted" && thickness > 3;
+      this.ctx.setLineDash(
+        style === "dotted"
+          ? roundDots
+            ? [0, thickness * 2]
+            : [thickness, thickness]
+          : [thickness * 3, thickness * 2],
+      );
+      this.ctx.lineCap = roundDots ? "round" : "butt";
+      this.ctx.moveTo(left + (roundDots ? thickness / 2 : 0), center);
+      this.ctx.lineTo(left + width - (roundDots ? thickness / 2 : 0), center);
+    }
+    this.ctx.stroke();
+    this.ctx.restore();
   }
 
   renderReplacedElement(
