@@ -63,6 +63,7 @@ This list describes the computed Canvas renderer. Layout is measured from the br
 - paint-order
 - position
 - right
+- rotate (individual 2D rotation)
 - text-align
 - text-decoration
   - text-decoration-color

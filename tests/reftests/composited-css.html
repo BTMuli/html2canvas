@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Isolated layers and compositing</title>
+  <title>Isolated layers, masks, outlines, inset clips and rotation</title>
   <script src="../test.js"></script>
   <style>
     body { margin: 0; }
@@ -22,6 +22,7 @@
     #empty { left: 192px; clip-path: inset(50%); }
     #empty div { position: absolute; inset: -5px; background: red; }
     #rounded { left: 252px; clip-path: inset(10% 4px round 12px); }
+    #rotated { top: 84px; left: 20px; height: 12px; rotate: 90deg; transform: translateX(8px); }
     #mask { left: 72px; top: 80px; mask-image: linear-gradient(to right, transparent, black); }
     #mask div { position: absolute; inset: -8px; background: red; }
     #mask div + div { inset: 10px 0; background: blue; }
@@ -36,6 +37,7 @@
   <div class="box" id="inner"><div></div></div>
   <div class="box" id="empty"><div></div></div>
   <div class="box" id="rounded"></div>
+  <div class="box" id="rotated"></div>
   <div class="box" id="mask"><div></div><div></div></div>
   <div class="box" id="radial"></div>
 </div>
@@ -62,6 +64,9 @@
       pixel("empty inset", 212, 32, white);
       pixel("rounded inset corner", 257, 17, white);
       pixel("rounded inset center", 272, 32, blue);
+      pixel("rotation before translation", 40, 114, blue);
+      pixel("unrotated area", 23, 88, white);
+      pixel("rotated origin", 40, 73, white);
       pixel("mask outside", 69, 100, white);
       pixel("mask applied once to overlapping children", 92, 100, [125,125,255]);
       pixel("radial center", 152, 100, blue);

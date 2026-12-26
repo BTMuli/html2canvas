@@ -29,7 +29,8 @@ export class ElementContainer {
       debugger;
     }
 
-    this.styles = new CSSParsedDeclaration(context, window.getComputedStyle(element, null));
+    const declaration = window.getComputedStyle(element, null);
+    this.styles = new CSSParsedDeclaration(context, declaration);
 
     if (isHTMLElementNode(element)) {
       if (this.styles.animationDuration.some((duration) => duration > 0)) {
@@ -38,7 +39,10 @@ export class ElementContainer {
 
       if (this.styles.transform !== null) {
         // getBoundingClientRect takes transforms into account
-        element.style.transform = "none";
+        element.style.setProperty("transform", "none", "important");
+        // Individual rotate is applied outside the transform shorthand and must
+        // also be removed before measuring the untransformed layout bounds.
+        element.style.setProperty("rotate", "none", "important");
       }
     }
 

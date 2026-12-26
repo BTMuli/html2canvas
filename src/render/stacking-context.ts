@@ -20,6 +20,7 @@ import { POSITION } from "../css/property-descriptors/position";
 import { contentBox, paddingBox } from "./box-sizing";
 import { Vector } from "./vector";
 import { insetPath } from "./inset";
+import { getAbsoluteValue } from "../css/types/length-percentage";
 import { CollapsedBorders, prepareCollapsedBorders } from "./collapsed-borders";
 
 export class StackingContext {
@@ -72,8 +73,9 @@ export class ElementPaint {
     }
 
     if (this.container.styles.transform !== null) {
-      const offsetX = this.container.bounds.left + this.container.styles.transformOrigin[0].number;
-      const offsetY = this.container.bounds.top + this.container.styles.transformOrigin[1].number;
+      const [originX, originY] = this.container.styles.transformOrigin;
+      const offsetX = container.bounds.left + getAbsoluteValue(originX, container.bounds.width);
+      const offsetY = container.bounds.top + getAbsoluteValue(originY, container.bounds.height);
       const matrix = this.container.styles.transform;
       this.effects.push(new TransformEffect(offsetX, offsetY, matrix));
     }

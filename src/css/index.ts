@@ -55,7 +55,7 @@ import { textAlign } from "./property-descriptors/text-align";
 import { position, POSITION } from "./property-descriptors/position";
 import { textShadow } from "./property-descriptors/text-shadow";
 import { textTransform } from "./property-descriptors/text-transform";
-import { transform } from "./property-descriptors/transform";
+import { multiplyMatrices, parseRotate, transform } from "./property-descriptors/transform";
 import { transformOrigin } from "./property-descriptors/transform-origin";
 import { visibility, VISIBILITY } from "./property-descriptors/visibility";
 import { wordBreak } from "./property-descriptors/word-break";
@@ -308,6 +308,9 @@ export class CSSParsedDeclaration {
     this.textShadow = parse(context, textShadow, declaration.textShadow);
     this.textTransform = parse(context, textTransform, declaration.textTransform);
     this.transform = parse(context, transform, declaration.transform);
+    const rotation = parseRotate(context, declaration.rotate);
+    if (rotation)
+      this.transform = this.transform ? multiplyMatrices(rotation, this.transform) : rotation;
     this.transformOrigin = parse(context, transformOrigin, declaration.transformOrigin);
     this.visibility = parse(context, visibility, declaration.visibility);
     this.webkitTextStrokeColor = parse(
