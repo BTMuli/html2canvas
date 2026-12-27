@@ -54,7 +54,8 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
   - list-style-position
   - list-style-type
 - margin
-- mask-image (single linear or radial alpha gradient, including `-webkit-mask-image`)
+- mask-image (alpha masks, including `-webkit-mask-image`)
+- mask-position, mask-size and mask-repeat
 - max-height
 - max-width
 - min-height
@@ -133,7 +134,7 @@ The renderer adds an ellipsis only when more text follows the last visible line.
 
 The basic shapes accept pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. External SVG clip references are ignored.
 
-**Masks.** A single `mask-image` gradient, such as `linear-gradient(to right, transparent, black)`, uses the border box. The renderer applies its alpha once to the filtered element and its descendants together. It supports linear and radial gradients. Image URLs, multiple layers, luminance masks and custom mask sizing, positioning or repetition are unsupported.
+**Masks.** URL images and gradients can be combined as alpha layers. Positions, sizes and repeat modes follow each layer's list entry, with shorter lists repeated. The renderer supports `repeat`, `repeat-x`, `repeat-y` and `no-repeat`. It adds the layers and applies the combined alpha once to the filtered subtree. Both origin and clip use the border box. Luminance masks, SVG mask references and other composite operations are unsupported. An intermediate `none` preserves the layer index and contributes no alpha, which can differ from Firefox.
 
 **Stacking.** With `isolation: isolate`, descendants with negative `z-index` paint above the isolated element's background and stay inside its stacking context. `mix-blend-mode` remains unsupported.
 

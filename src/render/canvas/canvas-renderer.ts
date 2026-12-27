@@ -67,7 +67,7 @@ import { Renderer } from "../renderer";
 import { Context } from "../../core/context";
 import { DIRECTION } from "../../css/property-descriptors/direction";
 import { filterCanvas, filterPadding, scaleFilters } from "../filter";
-import { applyGradientMask } from "./gradient-mask";
+import { applyMaskLayers } from "./gradient-mask";
 import { drawOutline } from "./outline";
 import { setCanvasFont } from "./font";
 import { drawCollapsedBorders } from "../collapsed-borders";
@@ -211,7 +211,11 @@ export class CanvasRenderer extends Renderer {
     if (this.context.signal) await this.checkpoint();
     const styles = stack.element.container.styles;
     if (styles.isSubtreeVisible()) {
-      if ((styles.filters.length || styles.maskImage) && this.canvas.width && this.canvas.height) {
+      if (
+        (styles.filters.length || styles.maskImage.length) &&
+        this.canvas.width &&
+        this.canvas.height
+      ) {
         await this.renderCompositedStack(stack);
       } else {
         await this.renderStackContent(stack);
@@ -222,7 +226,8 @@ export class CanvasRenderer extends Renderer {
   private async renderCompositedStack(stack: StackingContext): Promise<void> {
     const { container } = stack.element;
     const { maskImage } = container.styles;
-    if (maskImage && !isRenderableSize(container.bounds.width, container.bounds.height)) return;
+    if (maskImage.length && !isRenderableSize(container.bounds.width, container.bounds.height))
+      return;
     this.applyEffects(
       stack.element.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot, true),
     );
@@ -241,7 +246,7 @@ export class CanvasRenderer extends Renderer {
     if (
       matrix &&
       !container.styles.backdropFilters.length &&
-      (maskImage ||
+      (maskImage.length ||
         (!container.styles.boxShadow.length &&
           !container.styles.outlineWidth &&
           (container instanceof ImageElementContainer ||
@@ -277,8 +282,25 @@ export class CanvasRenderer extends Renderer {
     renderer.applyEffects([]);
 
     const filtered = filterCanvas(layer, filters);
-    if (maskImage && matrix) {
-      applyGradientMask(filtered, maskImage, container.bounds, matrix, left, top);
+    if (maskImage.length && matrix) {
+      await applyMaskLayers(
+        filtered,
+        container.styles,
+        container.bounds,
+        matrix,
+        left,
+        top,
+        this.options.scale,
+        async (url) => {
+          try {
+            return await this.loadImage(url);
+          } catch {
+            throwIfAborted(this.context.signal);
+            this.context.logger.error("Error loading mask image");
+            return undefined;
+          }
+        },
+      );
     }
     this.ctx.save();
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);

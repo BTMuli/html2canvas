@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { compareCase } from "./composition-regressions.mjs";
 
 const box = (style, inside = "") => `<div style="width:120px;height:48px;${style}">${inside}</div>`;
+const tile = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="24"><rect width="20" height="24" fill="black"/></svg>',
+).toString("base64");
+const url = `url(data:image/svg+xml;base64,${tile})`;
+const strip = "linear-gradient(90deg,black 50%,transparent 50%)";
 export const shapeCases = {
   "circle": box("background:red;clip-path:circle(25% at calc(50% + 8px) 50%)"),
   "ellipse-child": box(
@@ -18,9 +23,31 @@ export const shapeCases = {
     "margin-left:8px;transform:translate(6px,4px);background:blue;clip-path:path(evenodd, 'M 4 4 H 96 V 40 H 4 Z M 20 12 H 48 V 28 H 20 Z')",
   ),
 };
+export const maskCases = {
+  "mask-url": box(
+    `background:red;mask-image:${url};mask-size:40px 24px;mask-position:calc(100% - 8px) 8px;mask-repeat:no-repeat`,
+  ),
+  "mask-url-repeat": box(
+    `background:red;mask-image:${url};mask-repeat:repeat-y;mask-position:50% 0`,
+  ),
+  "mask-repeat": box(
+    `background:blue;mask-image:${strip};mask-size:40px 24px;mask-position:0 50%;mask-repeat:repeat-x`,
+  ),
+  "mask-layers": box(
+    `mask-image:${url},linear-gradient(transparent,transparent),${strip};mask-size:40px 24px,auto,80px 48px;mask-repeat:no-repeat;mask-position:100% 100%,0% 0%,0% 0%;filter:invert(1)`,
+    box("background:yellow"),
+  ),
+  "mask-alpha": box(
+    "mask-image:linear-gradient(#0008,#0008),linear-gradient(#0008,#0008);background:blue",
+    box("background:red"),
+  ),
+};
 export function checkShapesAndMasks(check, bundle) {
   for (const scale of [1, 2.5]) {
-    for (const [name, cases] of [["clip", shapeCases]]) {
+    for (const [name, cases] of [
+      ["clip", shapeCases],
+      ["mask", maskCases],
+    ]) {
       check(
         `${name} P2 at ${scale}x`,
         async (page) => {
@@ -40,7 +67,7 @@ export function checkShapesAndMasks(check, bundle) {
                   result.native[3] > 0 && result.native[3] < 120 * 48 * scale * scale,
                   message,
                 );
-            }
+            } else assert.ok(result.native[3] > 0, message);
             assert.ok(result.interiorMax <= 4 && result.largeDeltas < 400 * scale, message);
           }
         },

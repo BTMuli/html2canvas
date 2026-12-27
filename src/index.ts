@@ -176,7 +176,7 @@ const renderElement = async (
       if (
         backgroundColor === root.styles.backgroundColor &&
         !root.styles.hasFilters() &&
-        !root.styles.maskImage
+        !root.styles.maskImage.length
       ) {
         root.styles.backgroundColor = COLORS.TRANSPARENT;
       }

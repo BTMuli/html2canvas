@@ -1,59 +1,96 @@
 import { Bounds } from "../../css/layout/bounds";
-import { GradientMask } from "../../css/property-descriptors/mask-image";
-import { asString } from "../../css/types/color";
-import {
-  calculateGradientDirection,
-  calculateRadius,
-  processColorStops,
-} from "../../css/types/functions/gradient";
-import { isLinearGradient } from "../../css/types/image";
-import { FIFTY_PERCENT, getAbsoluteValue } from "../../css/types/length-percentage";
+import { CSSParsedDeclaration } from "../../css";
+import { CSSImageType } from "../../css/types/image";
+import { BACKGROUND_REPEAT } from "../../css/property-descriptors/background-repeat";
+import { backgroundRasterSize, calculateBackgroundSize, isRenderableSize } from "../background";
+import { resolveObjectPosition } from "../object-fit";
+import { paintGradient } from "./gradient-rasterizer";
 
-// Mask the composited subtree once, after filters. The mask uses the element's
-// local border box, while the layer may have been cropped in bitmap space.
-export const applyGradientMask = (
+const repeatMode = (value: BACKGROUND_REPEAT): string => {
+  switch (value) {
+    case BACKGROUND_REPEAT.NO_REPEAT:
+      return "no-repeat";
+    case BACKGROUND_REPEAT.REPEAT_X:
+      return "repeat-x";
+    case BACKGROUND_REPEAT.REPEAT_Y:
+      return "repeat-y";
+    default:
+      return "repeat";
+  }
+};
+
+// Compose mask layers with source-over (CSS add). Apply their combined alpha to
+// the filtered subtree exactly once, in bitmap coordinates including crop offsets.
+export const applyMaskLayers = async (
   layer: HTMLCanvasElement,
-  mask: GradientMask,
+  styles: CSSParsedDeclaration,
   bounds: Bounds,
   matrix: DOMMatrix,
   left: number,
   top: number,
-): void => {
-  const ctx = layer.getContext("2d");
-  if (!ctx) return;
-  const { width, height } = bounds;
-  ctx.save();
+  scale: number,
+  load: (url: string) => Promise<HTMLImageElement | undefined>,
+): Promise<void> => {
+  const mask = layer.ownerDocument.createElement("canvas");
+  mask.width = layer.width;
+  mask.height = layer.height;
+  const ctx = mask.getContext("2d");
+  const target = layer.getContext("2d");
+  if (!ctx || !target) return;
   ctx.setTransform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e - left, matrix.f - top);
   ctx.translate(bounds.left, bounds.top);
-  ctx.globalCompositeOperation = "destination-in";
-  let gradient: CanvasGradient;
-  let length: number;
-  let ratio = 1;
-  let offset = 0;
-  if (isLinearGradient(mask)) {
-    const [distance, x0, x1, y0, y1] = calculateGradientDirection(mask.angle, width, height);
-    gradient = ctx.createLinearGradient(x0, y0, x1, y1);
-    length = distance;
-  } else {
-    const position = mask.position.length ? mask.position : [FIFTY_PERCENT];
-    const x = getAbsoluteValue(position[0], width);
-    const y = getAbsoluteValue(position[position.length - 1], height);
-    const [rx, ry] = calculateRadius(mask, x, y, width, height);
-    if (!(rx > 0 && ry > 0 && isFinite(rx) && isFinite(ry))) {
-      ctx.restore();
-      return;
+  ctx.beginPath();
+  ctx.rect(0, 0, bounds.width, bounds.height);
+  ctx.clip();
+  const { maskImage, maskPosition, maskSize, maskRepeat } = styles;
+  for (let i = maskImage.length - 1; i >= 0; i--) {
+    const source = maskImage[i];
+    if (!source) continue;
+    const bitmap = source.type === CSSImageType.URL ? await load(source.url) : undefined;
+    if (source.type === CSSImageType.URL && !bitmap?.naturalWidth) continue;
+    const [width, height] = calculateBackgroundSize(
+      maskSize[i % maskSize.length],
+      bitmap
+        ? [bitmap.naturalWidth, bitmap.naturalHeight, bitmap.naturalWidth / bitmap.naturalHeight]
+        : [null, null, null],
+      bounds,
+    );
+    if (!isRenderableSize(width, height)) continue;
+    const [x, y] = resolveObjectPosition(
+      maskPosition[i % maskPosition.length],
+      bounds.width - width,
+      bounds.height - height,
+    );
+    if (!isFinite(x) || !isFinite(y)) continue;
+    // WebKit can mark a pattern made directly from a data-URL SVG as tainted.
+    // Rasterize both image types at the requested resolution first.
+    const tile = layer.ownerDocument.createElement("canvas");
+    [tile.width, tile.height] = backgroundRasterSize(width, height, scale);
+    const brush = tile.getContext("2d");
+    if (!brush) continue;
+    brush.scale(tile.width / width, tile.height / height);
+    if (bitmap) brush.drawImage(bitmap, 0, 0, width, height);
+    else if (source.type !== CSSImageType.URL)
+      paintGradient(brush, source, { left: 0, top: 0, width, height });
+    const mode = repeatMode(maskRepeat[i % maskRepeat.length]);
+    if (mode === "no-repeat") {
+      ctx.drawImage(tile, x, y, width, height);
+      continue;
     }
-    ratio = ry / rx;
-    offset = y * (1 - ratio);
-    ctx.translate(0, offset);
-    ctx.scale(1, ratio);
-    gradient = ctx.createRadialGradient(x, y, 0, x, y, rx);
-    length = rx;
+    const pattern = ctx.createPattern(tile, mode);
+    if (!pattern) continue;
+    const sx = width / tile.width,
+      sy = height / tile.height;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sx, sy);
+    ctx.fillStyle = pattern;
+    ctx.fillRect(-x / sx, -y / sy, bounds.width / sx, bounds.height / sy);
+    ctx.restore();
   }
-  processColorStops(mask.stops, length).forEach(({ stop, color }) =>
-    gradient.addColorStop(stop, asString(color)),
-  );
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, -offset / ratio, width, height / ratio);
-  ctx.restore();
+  target.save();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.globalCompositeOperation = "destination-in";
+  target.drawImage(mask, 0, 0);
+  target.restore();
 };

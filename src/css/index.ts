@@ -31,7 +31,12 @@ import {
   borderTopWidth,
 } from "./property-descriptors/border-width";
 import { parseClipPath, ClipPath, supportsPathClip } from "./property-descriptors/clip-path";
-import { parseMaskImage } from "./property-descriptors/mask-image";
+import {
+  parseMaskImage,
+  parseMaskPosition,
+  parseMaskSize,
+  parseMaskRepeat,
+} from "./property-descriptors/mask-image";
 import { color } from "./property-descriptors/color";
 import { direction } from "./property-descriptors/direction";
 import { display, DISPLAY } from "./property-descriptors/display";
@@ -154,6 +159,9 @@ export class CSSParsedDeclaration {
   marginBottom: CSSValue;
   marginLeft: CSSValue;
   maskImage: ReturnType<typeof parseMaskImage>;
+  maskPosition: ReturnType<typeof parseMaskPosition>;
+  maskRepeat: ReturnType<typeof parseMaskRepeat>;
+  maskSize: ReturnType<typeof parseMaskSize>;
   objectFit: ReturnType<typeof objectFit.parse>;
   objectPosition: string;
   opacity: ReturnType<typeof opacity.parse>;
@@ -278,6 +286,23 @@ export class CSSParsedDeclaration {
       context,
       declaration.maskImage || declaration.getPropertyValue("-webkit-mask-image"),
     );
+    this.maskPosition = this.maskImage.length
+      ? parseMaskPosition(
+          declaration.maskPosition || declaration.getPropertyValue("-webkit-mask-position"),
+        )
+      : [];
+    this.maskRepeat = this.maskImage.length
+      ? parseMaskRepeat(
+          context,
+          declaration.maskRepeat || declaration.getPropertyValue("-webkit-mask-repeat"),
+        )
+      : [];
+    this.maskSize = this.maskImage.length
+      ? parseMaskSize(
+          context,
+          declaration.maskSize || declaration.getPropertyValue("-webkit-mask-size"),
+        )
+      : [];
     this.objectFit = parse(context, objectFit, declaration.objectFit || "fill");
     this.objectPosition = declaration.objectPosition || "50% 50%";
     this.opacity = parse(context, opacity, declaration.opacity);
@@ -373,7 +398,7 @@ export class CSSParsedDeclaration {
       this.opacity < 1 ||
       this.isTransformed() ||
       this.clipPath !== null ||
-      this.maskImage !== null ||
+      this.maskImage.length > 0 ||
       this.isolation === "isolate" ||
       this.hasFilters()
     );
