@@ -99,11 +99,23 @@ const waitForLoads = <T extends Element>(
   });
 };
 
+// A cloned srcdoc iframe can still report a complete about:blank document
+// when its parent finishes loading. Wait only for eagerly loaded inline frames.
+const inlineFrameReady = (frame: HTMLIFrameElement): boolean => {
+  const doc = frame.contentDocument;
+  return !doc || (doc.URL === "about:srcdoc" && doc.readyState === "complete");
+};
+
 const collectResources = (
   doc: Document,
-): { stylesheets: Set<Stylesheet>; images: Set<HTMLImageElement> } => {
+): {
+  stylesheets: Set<Stylesheet>;
+  images: Set<HTMLImageElement>;
+  frames: Set<HTMLIFrameElement>;
+} => {
   const stylesheets = new Set<Stylesheet>();
   const images = new Set<HTMLImageElement>();
+  const frames = new Set<HTMLIFrameElement>();
 
   const collect = (root: Document | ShadowRoot): void => {
     const walker = doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
@@ -123,6 +135,12 @@ const collectResources = (
           }
           break;
         }
+        case "IFRAME": {
+          const frame = element as HTMLIFrameElement;
+          if (frame.srcdoc && frame.loading !== "lazy" && !inlineFrameReady(frame))
+            frames.add(frame);
+          break;
+        }
         case "IMG": {
           const image = element as HTMLImageElement;
           if (!image.complete && (image.src || image.srcset || image.currentSrc)) images.add(image);
@@ -133,7 +151,7 @@ const collectResources = (
   };
 
   collect(doc);
-  return { stylesheets, images };
+  return { stylesheets, images, frames };
 };
 
 /**
@@ -151,7 +169,7 @@ export const cloneResourcesReady = (
     stylesheetTimeout = DEFAULT_RESOURCE_TIMEOUT_MS,
     imageTimeout = DEFAULT_RESOURCE_TIMEOUT_MS,
   } = options;
-  const { stylesheets, images } = collectResources(doc);
+  const { stylesheets, images, frames } = collectResources(doc);
   const stylesReady = waitForLoads(
     stylesheets,
     stylesheetTimeout,
@@ -164,7 +182,17 @@ export const cloneResourcesReady = (
   const imagesReady = waitForLoads(images, imageTimeout, () => {
     logger?.warn(`Cloned image did not finish loading within ${imageTimeout}ms`);
   });
-  return Promise.all([stylesReady, imagesReady]).then(([styles, images]) => styles && images);
+  const framesReady = waitForLoads(
+    frames,
+    DEFAULT_RESOURCE_TIMEOUT_MS,
+    () => {
+      logger?.warn("Cloned srcdoc iframe did not finish loading");
+    },
+    inlineFrameReady,
+  );
+  return Promise.all([stylesReady, imagesReady, framesReady]).then((results) =>
+    results.every(Boolean),
+  );
 };
 
 /**

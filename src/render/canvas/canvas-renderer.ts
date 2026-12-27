@@ -82,6 +82,7 @@ import { setCanvasFont } from "./font";
 import { drawCollapsedBorders } from "../collapsed-borders";
 import { decorationLength } from "../text-decoration";
 import { TextDecorationStyle } from "../../css/property-descriptors/text-decoration";
+import { IMAGE_RENDERING } from "../../css/property-descriptors/image-rendering";
 
 export type RenderConfigurations = RenderOptions & {
   backgroundColor: Color | null;
@@ -94,9 +95,37 @@ export interface RenderOptions {
   y: number;
   width: number;
   height: number;
+  imageSmoothing?: boolean;
+  imageSmoothingQuality?: "low" | "medium" | "high";
 }
 
 const MASK_OFFSET = 10000;
+
+/** Apply an element's CSS image-rendering and restore the context afterwards. */
+export const configureImageSmoothing = (
+  ctx: CanvasRenderingContext2D,
+  rendering: IMAGE_RENDERING = IMAGE_RENDERING.AUTO,
+  options: Pick<RenderConfigurations, "imageSmoothing" | "imageSmoothingQuality"> = {},
+): (() => void) => {
+  const previousEnabled = ctx.imageSmoothingEnabled;
+  const previousQuality = ctx.imageSmoothingQuality;
+
+  if (rendering === IMAGE_RENDERING.PIXELATED || rendering === IMAGE_RENDERING.CRISP_EDGES) {
+    ctx.imageSmoothingEnabled = false;
+  } else if (rendering === IMAGE_RENDERING.SMOOTH) {
+    ctx.imageSmoothingEnabled = true;
+  } else if (options.imageSmoothing !== undefined) {
+    ctx.imageSmoothingEnabled = options.imageSmoothing;
+  }
+  if (previousQuality !== undefined && options.imageSmoothingQuality !== undefined) {
+    ctx.imageSmoothingQuality = options.imageSmoothingQuality;
+  }
+
+  return () => {
+    ctx.imageSmoothingEnabled = previousEnabled;
+    if (previousQuality !== undefined) ctx.imageSmoothingQuality = previousQuality;
+  };
+};
 
 export class CanvasRenderer extends Renderer {
   canvas: HTMLCanvasElement;
@@ -562,22 +591,31 @@ export class CanvasRenderer extends Renderer {
       const path = calculatePaddingBoxPath(curves);
       this.path(path);
       this.ctx.save();
-      this.ctx.clip();
-      this.ctx.beginPath();
-      this.ctx.rect(box.left, box.top, box.width, box.height);
-      this.ctx.clip();
-      this.ctx.drawImage(
-        image,
-        0,
-        0,
-        container.intrinsicWidth,
-        container.intrinsicHeight,
-        box.left + dest.left,
-        box.top + dest.top,
-        dest.width,
-        dest.height,
+      const restoreSmoothing = configureImageSmoothing(
+        this.ctx,
+        container.styles.imageRendering,
+        this.options,
       );
-      this.ctx.restore();
+      try {
+        this.ctx.clip();
+        this.ctx.beginPath();
+        this.ctx.rect(box.left, box.top, box.width, box.height);
+        this.ctx.clip();
+        this.ctx.drawImage(
+          image,
+          0,
+          0,
+          container.intrinsicWidth,
+          container.intrinsicHeight,
+          box.left + dest.left,
+          box.top + dest.top,
+          dest.width,
+          dest.height,
+        );
+      } finally {
+        restoreSmoothing();
+        this.ctx.restore();
+      }
     }
   }
 
@@ -616,6 +654,8 @@ export class CanvasRenderer extends Renderer {
       const iframeRenderer = new CanvasRenderer(this.context, {
         scale: this.options.scale,
         backgroundColor: container.backgroundColor,
+        imageSmoothing: this.options.imageSmoothing,
+        imageSmoothingQuality: this.options.imageSmoothingQuality,
         x: 0,
         y: 0,
         width: container.width,
@@ -624,17 +664,28 @@ export class CanvasRenderer extends Renderer {
 
       const canvas = await iframeRenderer.render(container.tree);
       if (container.width && container.height) {
-        this.ctx.drawImage(
-          canvas,
-          0,
-          0,
-          container.width,
-          container.height,
-          container.bounds.left,
-          container.bounds.top,
-          container.bounds.width,
-          container.bounds.height,
+        this.ctx.save();
+        const restoreSmoothing = configureImageSmoothing(
+          this.ctx,
+          container.styles.imageRendering,
+          this.options,
         );
+        try {
+          this.ctx.drawImage(
+            canvas,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+            container.bounds.left,
+            container.bounds.top,
+            container.bounds.width,
+            container.bounds.height,
+          );
+        } finally {
+          restoreSmoothing();
+          this.ctx.restore();
+        }
       }
     }
 
@@ -733,11 +784,22 @@ export class CanvasRenderer extends Renderer {
           const url = (img as CSSURLImage).url;
           try {
             image = await this.context.cache.match(url);
-            this.ctx.drawImage(
-              image,
-              container.bounds.left - (image.width + 10),
-              container.bounds.top,
+            this.ctx.save();
+            const restoreSmoothing = configureImageSmoothing(
+              this.ctx,
+              container.styles.imageRendering,
+              this.options,
             );
+            try {
+              this.ctx.drawImage(
+                image,
+                container.bounds.left - (image.width + 10),
+                container.bounds.top,
+              );
+            } finally {
+              restoreSmoothing();
+              this.ctx.restore();
+            }
           } catch (e) {
             this.context.logger.error(`Error loading list-style-image ${url}`);
           }
@@ -930,6 +992,7 @@ export class CanvasRenderer extends Renderer {
     image: HTMLImageElement,
     width: number,
     height: number,
+    rendering: IMAGE_RENDERING = IMAGE_RENDERING.AUTO,
   ): HTMLCanvasElement | HTMLImageElement {
     const sourceWidth = image.naturalWidth || image.width;
     const sourceHeight = image.naturalHeight || image.height;
@@ -942,7 +1005,12 @@ export class CanvasRenderer extends Renderer {
     canvas.width = Math.max(1, Math.ceil(width));
     canvas.height = Math.max(1, Math.ceil(height));
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-    ctx.drawImage(image, 0, 0, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
+    const restoreSmoothing = configureImageSmoothing(ctx, rendering, this.options);
+    try {
+      ctx.drawImage(image, 0, 0, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
+    } finally {
+      restoreSmoothing();
+    }
     return canvas;
   }
 
@@ -966,115 +1034,129 @@ export class CanvasRenderer extends Renderer {
   }
 
   async renderBackgroundImage(container: ElementContainer): Promise<void> {
-    let index = container.styles.backgroundImage.length;
-    for (const backgroundImage of container.styles.backgroundImage.slice(0).reverse()) {
-      index--;
-      if (backgroundImage.type === CSSImageType.URL) {
-        let image;
-        const url = (backgroundImage as CSSURLImage).url;
-        try {
-          image = await this.context.cache.match(url);
-        } catch (e) {
-          this.context.logger.error(`Error loading background-image ${url}`);
-        }
+    this.ctx.save();
+    const restoreSmoothing = configureImageSmoothing(
+      this.ctx,
+      container.styles.imageRendering,
+      this.options,
+    );
+    try {
+      let index = container.styles.backgroundImage.length;
+      for (const backgroundImage of container.styles.backgroundImage.slice(0).reverse()) {
+        index--;
+        if (backgroundImage.type === CSSImageType.URL) {
+          let image;
+          const url = (backgroundImage as CSSURLImage).url;
+          try {
+            image = await this.context.cache.match(url);
+          } catch (e) {
+            this.context.logger.error(`Error loading background-image ${url}`);
+          }
 
-        const imageWidth = image?.naturalWidth || image?.width || 0;
-        const imageHeight = image?.naturalHeight || image?.height || 0;
-        if (image && isRenderableSize(imageWidth, imageHeight)) {
+          const imageWidth = image?.naturalWidth || image?.width || 0;
+          const imageHeight = image?.naturalHeight || image?.height || 0;
+          if (image && isRenderableSize(imageWidth, imageHeight)) {
+            const [path, x, y, width, height] = calculateBackgroundRendering(container, index, [
+              imageWidth,
+              imageHeight,
+              imageWidth / imageHeight,
+            ]);
+            if (!isRenderableSize(width, height)) continue;
+            // Scale the pattern instead of first rasterizing it at CSS-pixel resolution.
+            const pattern =
+              this.createScaledPattern(image, imageWidth, imageHeight, width, height) ||
+              this.ctx.createPattern(
+                this.resizeImage(image, width, height, container.styles.imageRendering),
+                "repeat",
+              );
+            if (pattern) this.renderRepeat(path, pattern, x, y);
+          }
+        } else if (isLinearGradient(backgroundImage)) {
           const [path, x, y, width, height] = calculateBackgroundRendering(container, index, [
-            imageWidth,
-            imageHeight,
-            imageWidth / imageHeight,
+            null,
+            null,
+            null,
           ]);
           if (!isRenderableSize(width, height)) continue;
-          // Scale the pattern instead of first rasterizing it at CSS-pixel resolution.
+          const [lineLength, x0, x1, y0, y1] = calculateGradientDirection(
+            backgroundImage.angle,
+            width,
+            height,
+          );
+
+          const makeTile = (scale: number): HTMLCanvasElement => {
+            const canvas = document.createElement("canvas");
+            [canvas.width, canvas.height] = backgroundRasterSize(width, height, scale);
+            const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+            ctx.scale(canvas.width / width, canvas.height / height);
+            const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
+            processColorStops(backgroundImage.stops, lineLength).forEach((colorStop) =>
+              gradient.addColorStop(colorStop.stop, asString(colorStop.color)),
+            );
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, width, height);
+            return canvas;
+          };
+          const canScale =
+            typeof CanvasPattern !== "undefined" &&
+            typeof CanvasPattern.prototype.setTransform === "function";
+          const tile = makeTile(canScale ? this.options.scale : 1);
           const pattern =
-            this.createScaledPattern(image, imageWidth, imageHeight, width, height) ||
-            this.ctx.createPattern(this.resizeImage(image, width, height), "repeat");
+            this.createScaledPattern(tile, tile.width, tile.height, width, height) ||
+            this.ctx.createPattern(canScale ? makeTile(1) : tile, "repeat");
           if (pattern) this.renderRepeat(path, pattern, x, y);
-        }
-      } else if (isLinearGradient(backgroundImage)) {
-        const [path, x, y, width, height] = calculateBackgroundRendering(container, index, [
-          null,
-          null,
-          null,
-        ]);
-        if (!isRenderableSize(width, height)) continue;
-        const [lineLength, x0, x1, y0, y1] = calculateGradientDirection(
-          backgroundImage.angle,
-          width,
-          height,
-        );
+        } else if (isRadialGradient(backgroundImage)) {
+          const [path, left, top, width, height] = calculateBackgroundRendering(container, index, [
+            null,
+            null,
+            null,
+          ]);
+          if (!isRenderableSize(width, height)) continue;
+          const position =
+            backgroundImage.position.length === 0 ? [FIFTY_PERCENT] : backgroundImage.position;
+          const x = getAbsoluteValue(position[0], width);
+          const y = getAbsoluteValue(position[position.length - 1], height);
 
-        const makeTile = (scale: number): HTMLCanvasElement => {
-          const canvas = document.createElement("canvas");
-          [canvas.width, canvas.height] = backgroundRasterSize(width, height, scale);
-          const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-          ctx.scale(canvas.width / width, canvas.height / height);
-          const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
-          processColorStops(backgroundImage.stops, lineLength).forEach((colorStop) =>
-            gradient.addColorStop(colorStop.stop, asString(colorStop.color)),
-          );
-          ctx.fillStyle = gradient;
-          ctx.fillRect(0, 0, width, height);
-          return canvas;
-        };
-        const canScale =
-          typeof CanvasPattern !== "undefined" &&
-          typeof CanvasPattern.prototype.setTransform === "function";
-        const tile = makeTile(canScale ? this.options.scale : 1);
-        const pattern =
-          this.createScaledPattern(tile, tile.width, tile.height, width, height) ||
-          this.ctx.createPattern(canScale ? makeTile(1) : tile, "repeat");
-        if (pattern) this.renderRepeat(path, pattern, x, y);
-      } else if (isRadialGradient(backgroundImage)) {
-        const [path, left, top, width, height] = calculateBackgroundRendering(container, index, [
-          null,
-          null,
-          null,
-        ]);
-        if (!isRenderableSize(width, height)) continue;
-        const position =
-          backgroundImage.position.length === 0 ? [FIFTY_PERCENT] : backgroundImage.position;
-        const x = getAbsoluteValue(position[0], width);
-        const y = getAbsoluteValue(position[position.length - 1], height);
+          const [rx, ry] = calculateRadius(backgroundImage, x, y, width, height);
+          if (rx > 0 && ry > 0) {
+            const radialGradient = this.ctx.createRadialGradient(
+              left + x,
+              top + y,
+              0,
+              left + x,
+              top + y,
+              rx,
+            );
 
-        const [rx, ry] = calculateRadius(backgroundImage, x, y, width, height);
-        if (rx > 0 && ry > 0) {
-          const radialGradient = this.ctx.createRadialGradient(
-            left + x,
-            top + y,
-            0,
-            left + x,
-            top + y,
-            rx,
-          );
+            processColorStops(backgroundImage.stops, rx * 2).forEach((colorStop) =>
+              radialGradient.addColorStop(colorStop.stop, asString(colorStop.color)),
+            );
 
-          processColorStops(backgroundImage.stops, rx * 2).forEach((colorStop) =>
-            radialGradient.addColorStop(colorStop.stop, asString(colorStop.color)),
-          );
+            this.path(path);
+            this.ctx.fillStyle = radialGradient;
+            if (rx !== ry) {
+              // transforms for elliptical radial gradient
+              const midX = container.bounds.left + 0.5 * container.bounds.width;
+              const midY = container.bounds.top + 0.5 * container.bounds.height;
+              const f = ry / rx;
+              const invF = 1 / f;
 
-          this.path(path);
-          this.ctx.fillStyle = radialGradient;
-          if (rx !== ry) {
-            // transforms for elliptical radial gradient
-            const midX = container.bounds.left + 0.5 * container.bounds.width;
-            const midY = container.bounds.top + 0.5 * container.bounds.height;
-            const f = ry / rx;
-            const invF = 1 / f;
+              this.ctx.save();
+              this.ctx.translate(midX, midY);
+              this.ctx.transform(1, 0, 0, f, 0, 0);
+              this.ctx.translate(-midX, -midY);
 
-            this.ctx.save();
-            this.ctx.translate(midX, midY);
-            this.ctx.transform(1, 0, 0, f, 0, 0);
-            this.ctx.translate(-midX, -midY);
-
-            this.ctx.fillRect(left, invF * (top - midY) + midY, width, height * invF);
-            this.ctx.restore();
-          } else {
-            this.ctx.fill();
+              this.ctx.fillRect(left, invF * (top - midY) + midY, width, height * invF);
+              this.ctx.restore();
+            } else {
+              this.ctx.fill();
+            }
           }
         }
       }
+    } finally {
+      restoreSmoothing();
+      this.ctx.restore();
     }
   }
 
@@ -1157,9 +1239,11 @@ export class CanvasRenderer extends Renderer {
         this.ctx.fill();
       }
 
-      await this.renderBackgroundImage(paint.container);
-
-      this.ctx.restore();
+      try {
+        if (styles.backgroundImage.length) await this.renderBackgroundImage(paint.container);
+      } finally {
+        this.ctx.restore();
+      }
 
       // Own overflow clips descendants, not the element's outer shadow.
       // Keep ancestor overflow and clip-path effects in place.

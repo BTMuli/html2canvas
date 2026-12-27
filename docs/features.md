@@ -41,6 +41,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
   - font-weight
 - grid
 - height
+- image-rendering (see bitmap interpolation below)
 - isolation (`isolate` creates a stacking context)
 - left
 - letter-spacing
@@ -132,6 +133,8 @@ Both shapes accept pixels, percentages, zero and additive `calc()` expressions s
 **Stacking.** With `isolation: isolate`, descendants with negative `z-index` paint above the isolated element's background and stay inside its stacking context. `mix-blend-mode` remains unsupported.
 
 **2D transforms.** The renderer combines `translate`, `rotate`, `scale` and the `transform` list in that order around one `transform-origin`. Percentage offsets and sums of pixels and percentages in `calc()` use the untransformed border box. Scaling can be nonuniform or negative. Individual three-dimensional transforms are unsupported. See the [combined rendering examples](../tests/reftests/composited-css.html).
+
+**Bitmap interpolation.** Where the browser exposes `pixelated` or `crisp-edges` in computed styles, the renderer disables smoothing for that element. Explicit `smooth` enables it. For `auto`, [imageSmoothing and imageSmoothingQuality](configuration.md) control the Canvas defaults. These settings also apply to bitmap backgrounds, repeated patterns and same-origin iframe content. The browser determines the quality of interpolation.
 
 **Flex and grid.** Direct in-flow items paint in CSS `order`, with document order breaking ties. A non-auto `z-index` creates a stacking context even on static items. The renderer checks how the current browser paints reordered layers at equal stack levels. List counters retain document order.
 

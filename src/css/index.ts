@@ -57,6 +57,7 @@ import { textShadow } from "./property-descriptors/text-shadow";
 import { textTransform } from "./property-descriptors/text-transform";
 import { translate } from "./property-descriptors/translate";
 import { scale } from "./property-descriptors/scale";
+import { imageRendering } from "./property-descriptors/image-rendering";
 import { Matrix, multiplyMatrices, parseRotate, transform } from "./property-descriptors/transform";
 import { transformOrigin } from "./property-descriptors/transform-origin";
 import { visibility, VISIBILITY } from "./property-descriptors/visibility";
@@ -179,6 +180,7 @@ export class CSSParsedDeclaration {
   textOverflow: string;
   textShadow: ReturnType<typeof textShadow.parse>;
   textTransform: ReturnType<typeof textTransform.parse>;
+  imageRendering: ReturnType<typeof imageRendering.parse>;
   translate: ReturnType<typeof translate.parse>;
   scale: ReturnType<typeof scale.parse>;
   transform: ReturnType<typeof transform.parse>;
@@ -319,6 +321,7 @@ export class CSSParsedDeclaration {
     this.textShadow = parse(context, textShadow, declaration.textShadow);
     this.textTransform = parse(context, textTransform, declaration.textTransform);
     this.transform = parse(context, transform, declaration.transform);
+    this.imageRendering = parse(context, imageRendering, declaration.imageRendering);
     this.translate = parse(context, translate, declaration.translate);
     this.scale = parse(context, scale, declaration.scale);
     // Translation needs the untransformed border box and is applied at paint time.

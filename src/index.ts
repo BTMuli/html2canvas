@@ -122,6 +122,8 @@ const renderElement = async (
 
     const renderOptions: RenderConfigurations = {
       canvas: opts.canvas,
+      imageSmoothing: opts.imageSmoothing,
+      imageSmoothingQuality: opts.imageSmoothingQuality,
       backgroundColor,
       scale: opts.scale ?? defaultView.devicePixelRatio ?? 1,
       x: (opts.x ?? 0) + left,
