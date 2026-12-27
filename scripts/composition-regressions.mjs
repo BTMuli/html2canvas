@@ -6,10 +6,26 @@ const border =
 const url = "url(data:image/svg+xml;base64," + Buffer.from(border).toString("base64") + ")";
 const box = (style, content = "") =>
   `<div style="width:120px;height:48px;${style}">${content}</div>`;
+const blend = box("background:blue;mix-blend-mode:multiply");
 export const compositionCases = {
   "border-image": box(`border:10px solid black;border-image:${url} 10 fill stretch`),
   "border-repeat": box(`border:10px solid black;border-image:${url} 10 repeat round`),
   "border-gradient": box("border:8px solid black;border-image:linear-gradient(red,red) 1"),
+  "background-blend": box(
+    "background:linear-gradient(blue,blue),linear-gradient(red,red);background-blend-mode:multiply,normal",
+  ),
+  "background-isolated": box(
+    "background:red",
+    box("background:linear-gradient(blue,blue);background-blend-mode:multiply"),
+  ),
+  "mix-blend": box("background:red", blend),
+  "isolated-group": box("background:red", box("isolation:isolate", blend)),
+  "opacity-overlap": box("opacity:.5;background:red", box("background:blue")),
+  "transparent-group": box("background:red", box("opacity:.5", blend)),
+  "filter-clip-blend": box(
+    "background:red",
+    box("mix-blend-mode:multiply;clip-path:inset(0 40px 0 0);filter:invert(1);background:yellow"),
+  ),
 };
 
 export async function compareCase(page, bundle, markup) {
@@ -92,7 +108,7 @@ export async function compareCase(page, bundle, markup) {
 export function checkComposition(check, bundle) {
   for (const scale of [1, 2.5]) {
     check(
-      `border images at ${scale}x`,
+      `border images and blending at ${scale}x`,
       async (page) => {
         for (const [id, markup] of Object.entries(compositionCases)) {
           const data = await compareCase(page, bundle, markup);

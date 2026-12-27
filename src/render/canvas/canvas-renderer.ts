@@ -213,7 +213,11 @@ export class CanvasRenderer extends Renderer {
     const styles = stack.element.container.styles;
     if (styles.isSubtreeVisible()) {
       if (
-        (styles.filters.length || styles.maskImage.length) &&
+        (styles.filters.length ||
+          styles.maskImage.length ||
+          styles.mixBlendMode !== "source-over" ||
+          styles.isolation === "isolate" ||
+          styles.opacity < 1) &&
         this.canvas.width &&
         this.canvas.height
       ) {
@@ -305,6 +309,7 @@ export class CanvasRenderer extends Renderer {
     }
     this.ctx.save();
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.globalCompositeOperation = container.styles.mixBlendMode;
     this.ctx.drawImage(filtered, left, top);
     this.ctx.restore();
   }
@@ -1078,7 +1083,7 @@ export class CanvasRenderer extends Renderer {
     }
   }
 
-  async renderBackgroundImage(container: ElementContainer): Promise<void> {
+  async renderBackgroundImage(container: ElementContainer, onlyIndex?: number): Promise<void> {
     this.ctx.save();
     const restoreSmoothing = configureImageSmoothing(
       this.ctx,
@@ -1089,6 +1094,7 @@ export class CanvasRenderer extends Renderer {
       let index = container.styles.backgroundImage.length;
       for (const backgroundImage of container.styles.backgroundImage.slice(0).reverse()) {
         index--;
+        if (onlyIndex !== undefined && index !== onlyIndex) continue;
         if (backgroundImage.type === CSSImageType.URL) {
           let image;
           const url = (backgroundImage as CSSURLImage).url;
@@ -1174,6 +1180,90 @@ export class CanvasRenderer extends Renderer {
     this.ctx.fill();
   }
 
+  // Isolate CSS background layers from the page backdrop.
+  private async paintLayeredBackground(paint: ElementPaint): Promise<void> {
+    const { container, curves } = paint;
+    const { styles, bounds } = container;
+    if (!isRenderableSize(bounds.width, bounds.height)) return;
+    const { scale } = this.options;
+    const [width, height] = backgroundRasterSize(bounds.width, bounds.height, scale);
+    const layer = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      return new CanvasRenderer(this.context, {
+        ...this.options,
+        canvas,
+        x: bounds.left,
+        y: bounds.top,
+        width: bounds.width,
+        height: bounds.height,
+        backgroundColor: null,
+      });
+    };
+    const group = layer();
+    const tile = layer();
+    const clips = styles.backgroundClip;
+    const modes = styles.backgroundBlendMode;
+    const count = styles.backgroundImage.length;
+    for (let i = count; i >= 0; i--) {
+      const color = i === count;
+      if (color && isTransparent(styles.backgroundColor)) continue;
+      const index = color ? Math.max(0, count - 1) : i;
+      const clip = clips[index % clips.length];
+      const ctx = tile.ctx;
+      ctx.save();
+      tile.path(calculateBackgroundCurvedPaintingArea(clip, curves));
+      ctx.clip();
+      if (color) {
+        ctx.fillStyle = asString(styles.backgroundColor);
+        ctx.fillRect(bounds.left, bounds.top, bounds.width, bounds.height);
+      } else await tile.renderBackgroundImage(container, index);
+      ctx.restore();
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      group.ctx.save();
+      group.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      group.ctx.globalCompositeOperation = color ? "source-over" : modes[index % modes.length];
+      group.ctx.drawImage(tile.canvas, 0, 0);
+      group.ctx.restore();
+      ctx.clearRect(0, 0, width, height);
+      ctx.restore();
+    }
+    this.ctx.drawImage(group.canvas, bounds.left, bounds.top, width / scale, height / scale);
+  }
+
+  private async paintSimpleBackground(
+    paint: ElementPaint,
+    backgroundPaintingArea: Path[],
+  ): Promise<void> {
+    const styles = paint.container.styles;
+    this.ctx.save();
+    this.path(backgroundPaintingArea);
+    this.ctx.clip();
+
+    if (!isTransparent(styles.backgroundColor)) {
+      this.ctx.fillStyle = asString(styles.backgroundColor);
+      const fragments = paint.container.inlineFragments;
+      if (
+        fragments.length > 1 &&
+        getBackgroundValueForIndex(styles.backgroundClip, 0) === BACKGROUND_CLIP.BORDER_BOX
+      ) {
+        // Element client rects include nested inline descendants and line wrapping.
+        // Fill a single path so overlapping fragments do not composite translucent color twice.
+        this.ctx.beginPath();
+        fragments.forEach((rect) => this.ctx.rect(rect.left, rect.top, rect.width, rect.height));
+      }
+      this.ctx.fill();
+    }
+
+    try {
+      if (styles.backgroundImage.length) await this.renderBackgroundImage(paint.container);
+    } finally {
+      this.ctx.restore();
+    }
+  }
+
   async renderNodeBackgroundAndBorders(paint: ElementPaint): Promise<void> {
     const effects = paint.getEffects(EffectTarget.BACKGROUND_BORDERS, this.isolationRoot);
     this.applyEffects(effects);
@@ -1208,29 +1298,10 @@ export class CanvasRenderer extends Renderer {
     );
 
     if (hasBackground || styles.boxShadow.length) {
-      this.ctx.save();
-      this.path(backgroundPaintingArea);
-      this.ctx.clip();
-
-      if (!isTransparent(styles.backgroundColor)) {
-        this.ctx.fillStyle = asString(styles.backgroundColor);
-        const fragments = paint.container.inlineFragments;
-        if (
-          fragments.length > 1 &&
-          getBackgroundValueForIndex(styles.backgroundClip, 0) === BACKGROUND_CLIP.BORDER_BOX
-        ) {
-          // Element client rects include nested inline descendants and line wrapping.
-          // Fill a single path so overlapping fragments do not composite translucent color twice.
-          this.ctx.beginPath();
-          fragments.forEach((rect) => this.ctx.rect(rect.left, rect.top, rect.width, rect.height));
-        }
-        this.ctx.fill();
-      }
-
-      try {
-        if (styles.backgroundImage.length) await this.renderBackgroundImage(paint.container);
-      } finally {
-        this.ctx.restore();
+      if (hasBackground) {
+        if (styles.backgroundBlendMode.some((mode) => mode !== "source-over")) {
+          await this.paintLayeredBackground(paint);
+        } else await this.paintSimpleBackground(paint, backgroundPaintingArea);
       }
 
       // Own overflow clips descendants, not the element's outer shadow.

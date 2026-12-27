@@ -7,6 +7,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - accent-color (checked, enabled checkboxes and radio buttons)
 - backdrop-filter (including `-webkit-backdrop-filter`, see supported functions below)
 - background
+  - background-blend-mode
   - background-clip (**Does not support `text`**)
   - background-color
   - background-image
@@ -57,6 +58,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - margin
 - mask-image (alpha masks, including `-webkit-mask-image`)
 - mask-position, mask-size and mask-repeat
+- mix-blend-mode
 - max-height
 - max-width
 - min-height
@@ -137,7 +139,7 @@ The basic shapes accept pixels, percentages, zero and additive `calc()` expressi
 
 **Masks.** URL images and gradients can be combined as alpha layers. Positions, sizes and repeat modes follow each layer's list entry, with shorter lists repeated. The renderer supports `repeat`, `repeat-x`, `repeat-y` and `no-repeat`. It adds the layers and applies the combined alpha once to the filtered subtree. Both origin and clip use the border box. Luminance masks, SVG mask references and other composite operations are unsupported. An intermediate `none` preserves the layer index and contributes no alpha, which can differ from Firefox.
 
-**Stacking.** With `isolation: isolate`, descendants with negative `z-index` paint above the isolated element's background and stay inside its stacking context. `mix-blend-mode` remains unsupported.
+**Blending.** Background layers blend in an isolated group. An element with `mix-blend-mode` blends its composited subtree with the backdrop. Group opacity and `isolation: isolate` keep descendant blends inside the group. Only CSS modes with equivalent Canvas blend operations are supported.
 
 **Gradients and borders.** Repeating gradients use the distance between their first and last color stops. Very dense repeats that would require more than 16,384 stops use the last color, as do conic gradients without Canvas `createConicGradient()`. Border images use nine slices with optional center fill, widths, outsets and per-axis repetition. When a repeat needs separate draw calls, the renderer stretches the slice above 4,096 tiles.
 
@@ -167,10 +169,8 @@ The basic shapes accept pixels, percentages, zero and additive `calc()` expressi
 
 Examples of unsupported CSS properties and functions:
 
-- [background-blend-mode](https://github.com/niklasvh/html2canvas/issues/966)
 - [box-decoration-break](https://github.com/niklasvh/html2canvas/issues/552)
 - SVG filter references via `url()` in CSS filter lists
 - [font-variant-ligatures](https://github.com/niklasvh/html2canvas/pull/1085)
-- [mix-blend-mode](https://github.com/niklasvh/html2canvas/issues/580)
 - [writing-mode](https://github.com/niklasvh/html2canvas/issues/1258)
 - [zoom](https://github.com/niklasvh/html2canvas/issues/732)

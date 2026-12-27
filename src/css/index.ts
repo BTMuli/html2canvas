@@ -1,5 +1,6 @@
 import { CSSPropertyDescriptor, PropertyDescriptorParsingType } from "./IPropertyDescriptor";
 import { parseBorderImage } from "./property-descriptors/border-image";
+import { blendOperation } from "./property-descriptors/blend-mode";
 import { backgroundClip } from "./property-descriptors/background-clip";
 import { backgroundColor } from "./property-descriptors/background-color";
 import { backgroundImage } from "./property-descriptors/background-image";
@@ -111,6 +112,8 @@ export class CSSParsedDeclaration {
   backdropFilters: Filter[];
   filters: Filter[];
   borderImage: ReturnType<typeof parseBorderImage>;
+  backgroundBlendMode: GlobalCompositeOperation[];
+  mixBlendMode: GlobalCompositeOperation;
   backgroundClip: ReturnType<typeof backgroundClip.parse>;
   backgroundColor: Color;
   backgroundImage: ReturnType<typeof backgroundImage.parse>;
@@ -208,6 +211,10 @@ export class CSSParsedDeclaration {
         : null;
     this.animationDuration = parse(context, duration, declaration.animationDuration);
     this.backgroundClip = parse(context, backgroundClip, declaration.backgroundClip);
+    this.backgroundBlendMode = (declaration.backgroundBlendMode || "normal")
+      .split(/,\s*/)
+      .map(blendOperation);
+    this.mixBlendMode = blendOperation(declaration.mixBlendMode);
     this.backgroundColor = parse(context, backgroundColor, declaration.backgroundColor);
     this.backgroundImage = parse(context, backgroundImage, declaration.backgroundImage);
     this.backgroundOrigin = parse(context, backgroundOrigin, declaration.backgroundOrigin);
@@ -403,6 +410,7 @@ export class CSSParsedDeclaration {
       this.clipPath !== null ||
       this.maskImage.length > 0 ||
       this.isolation === "isolate" ||
+      this.mixBlendMode !== "source-over" ||
       this.hasFilters()
     );
   }
