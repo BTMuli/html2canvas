@@ -9,6 +9,7 @@ describe("returned canvas origin", () => {
     const renderer = Object.assign(Object.create(CanvasRenderer.prototype), {
       options: { x: -12, y: 25, scale: 2, backgroundColor: null } as RenderConfigurations,
       ctx: { translate },
+      context: {},
       canvas: {},
       renderStack: jest.fn().mockResolvedValue(undefined),
       applyEffects: jest.fn(),

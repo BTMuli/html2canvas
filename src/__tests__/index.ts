@@ -30,6 +30,33 @@ describe("html2canvas", () => {
     },
   } as HTMLElement;
 
+  it("stops before creating a clone for an already aborted signal", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const onProgress = jest.fn();
+    await expect(
+      html2canvas(element, { signal: controller.signal, onProgress }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it("cleans up once and omits completion after cancellation in a progress callback", async () => {
+    const controller = new AbortController();
+    const events: number[] = [];
+    DocumentCloner.destroy = jest.fn().mockReturnValue(true);
+    await expect(
+      html2canvas(element, {
+        signal: controller.signal,
+        onProgress: (_, percent) => {
+          events.push(percent);
+          if (percent === 50) controller.abort();
+        },
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(events).toEqual([10, 30, 50]);
+    expect(DocumentCloner.destroy).toHaveBeenCalledTimes(1);
+  });
+
   it("should render with an element", async () => {
     DocumentCloner.destroy = jest.fn().mockReturnValue(true);
     await html2canvas(element);

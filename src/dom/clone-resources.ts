@@ -1,3 +1,5 @@
+import { waitWithAbort } from "../core/abort";
+
 type Stylesheet = HTMLLinkElement | HTMLStyleElement;
 
 type ResourceLogger = {
@@ -6,6 +8,7 @@ type ResourceLogger = {
 
 type CloneResourceOptions = {
   logger?: ResourceLogger;
+  signal?: AbortSignal;
   stylesheetTimeout?: number;
   imageTimeout?: number;
 };
@@ -52,10 +55,12 @@ const waitForLoads = <T extends Element>(
   pending: Set<T>,
   timeoutMs: number,
   onTimeout: (element: T) => void,
+  signal?: AbortSignal,
   ready?: (element: T) => boolean,
 ): Promise<boolean> => {
   if (!pending.size) return Promise.resolve(true);
-  return new Promise((resolve) => {
+  let cancel: () => void;
+  const work = new Promise<boolean>((resolve) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let poll: ReturnType<typeof setInterval> | undefined;
 
@@ -72,6 +77,7 @@ const waitForLoads = <T extends Element>(
       resolve(completed);
     };
 
+    cancel = () => finish(false);
     const loaded = (event: Event): void => {
       remove(event.currentTarget as T);
       if (!pending.size) finish(true);
@@ -97,6 +103,7 @@ const waitForLoads = <T extends Element>(
       }, timeoutMs);
     }
   });
+  return waitWithAbort(work, signal, () => cancel());
 };
 
 // A cloned srcdoc iframe can still report a complete about:blank document
@@ -177,17 +184,24 @@ export const cloneResourcesReady = (
       const source = element.tagName === "LINK" ? (element as HTMLLinkElement).href : "@import";
       logger?.warn(`Stylesheet ${source} did not finish loading within ${stylesheetTimeout}ms`);
     },
+    options.signal,
     sheetReady,
   );
-  const imagesReady = waitForLoads(images, imageTimeout, () => {
-    logger?.warn(`Cloned image did not finish loading within ${imageTimeout}ms`);
-  });
+  const imagesReady = waitForLoads(
+    images,
+    imageTimeout,
+    () => {
+      logger?.warn(`Cloned image did not finish loading within ${imageTimeout}ms`);
+    },
+    options.signal,
+  );
   const framesReady = waitForLoads(
     frames,
     DEFAULT_RESOURCE_TIMEOUT_MS,
     () => {
       logger?.warn("Cloned srcdoc iframe did not finish loading");
     },
+    options.signal,
     inlineFrameReady,
   );
   return Promise.all([stylesReady, imagesReady, framesReady]).then((results) =>
@@ -200,16 +214,19 @@ export const cloneResourcesReady = (
  * @param doc - The adopted cloned document.
  * @param timeoutMs - Maximum wait, or zero to wait without a timeout.
  * @param logger - Optional diagnostic logger.
+ * @param signal - Stops waiting and releases the timeout on cancellation.
  * @returns False when fonts exceeded their grace period.
  */
 export const waitForFontsReady = (
   doc: Document,
   timeoutMs: number = DEFAULT_RESOURCE_TIMEOUT_MS,
   logger?: ResourceLogger,
+  signal?: AbortSignal,
 ): Promise<boolean> => {
   const ready = doc.fonts?.ready;
   if (!ready) return Promise.resolve(true);
-  return new Promise<boolean>((resolve) => {
+  let cancel: () => void;
+  const work = new Promise<boolean>((resolve) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (completed: boolean): void => {
@@ -218,6 +235,7 @@ export const waitForFontsReady = (
       if (timer !== undefined) clearTimeout(timer);
       resolve(completed);
     };
+    cancel = () => finish(false);
     ready.then(
       () => finish(true),
       () => {
@@ -233,4 +251,5 @@ export const waitForFontsReady = (
       }, timeoutMs);
     }
   });
+  return waitWithAbort(work, signal, () => cancel());
 };

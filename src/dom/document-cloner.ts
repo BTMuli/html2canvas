@@ -25,6 +25,7 @@ import { getQuote } from "../css/property-descriptors/quotes";
 import { Context } from "../core/context";
 import { DebuggerType, isDebugging } from "../core/debugger";
 import { copySVGStyles } from "./svg-styles";
+import { throwIfAborted, waitWithAbort } from "../core/abort";
 import { cloneResourcesReady, waitForFontsReady } from "./clone-resources";
 
 export interface CloneOptions {
@@ -90,6 +91,8 @@ export class DocumentCloner {
   }
 
   async toIFrame(ownerDocument: Document, windowSize: Bounds): Promise<HTMLIFrameElement> {
+    const { signal } = this.context;
+    throwIfAborted(signal);
     const iframe = createIFrameContainer(ownerDocument, windowSize);
     let usesBootstrap = false;
     try {
@@ -112,7 +115,7 @@ export class DocumentCloner {
         // A Trusted Types policy can prohibit the parser sink. Navigate to a same-origin Blob
         // containing the constant skeleton instead, without creating a permissive TT policy.
         usesBootstrap = true;
-        documentClone = await bootstrapCloneDocument(iframe, skeleton);
+        documentClone = await bootstrapCloneDocument(iframe, skeleton, signal);
       }
       setClonedBase(this.documentElement, ownerDocument.baseURI);
       const originalDoctype = ownerDocument.doctype;
@@ -134,13 +137,21 @@ export class DocumentCloner {
       const resourcesReady = await cloneResourcesReady(documentClone, {
         logger: this.context.logger,
         imageTimeout: this.options.imageTimeout,
+        signal,
       });
       // Force layout so newly adopted font faces participate in fonts.ready.
       documentClone.documentElement.getBoundingClientRect();
-      const fontsReady = await waitForFontsReady(documentClone, undefined, this.context.logger);
+      const fontsReady = await waitForFontsReady(
+        documentClone,
+        undefined,
+        this.context.logger,
+        signal,
+      );
       // A stalled resource can also block window.load. Don't spend a second
       // timeout waiting for the same request once its grace period expired.
-      if (!usesBootstrap && resourcesReady && fontsReady) await waitForFrameLoad(documentClone);
+      if (!usesBootstrap && resourcesReady && fontsReady)
+        await waitForFrameLoad(documentClone, signal);
+      throwIfAborted(signal);
 
       this.scrolledElements.forEach(restoreNodeScroll);
       cloneWindow.scrollTo(windowSize.left, windowSize.top);
@@ -151,7 +162,11 @@ export class DocumentCloner {
         );
       }
       if (typeof this.options.onclone === "function") {
-        await this.options.onclone(documentClone, referenceElement);
+        await waitWithAbort(
+          Promise.resolve(this.options.onclone(documentClone, referenceElement)),
+          signal,
+        );
+        throwIfAborted(signal);
         // Scroll anchoring can move the viewport after a layout-changing
         // callback. Keep explicit element scroll changes made by onclone.
         cloneWindow.scrollTo(windowSize.left, windowSize.top);
@@ -577,10 +592,15 @@ const createIFrameContainer = (ownerDocument: Document, bounds: Bounds): HTMLIFr
   return cloneIframeContainer;
 };
 
-const bootstrapCloneDocument = (iframe: HTMLIFrameElement, skeleton: string): Promise<Document> => {
+const bootstrapCloneDocument = (
+  iframe: HTMLIFrameElement,
+  skeleton: string,
+  signal?: AbortSignal,
+): Promise<Document> => {
   const url = URL.createObjectURL(new Blob([skeleton], { type: "text/html;charset=utf-8" }));
-  return new Promise((resolve, reject) => {
-    const cleanup = () => {
+  let cleanup: () => void;
+  const work = new Promise<Document>((resolve, reject) => {
+    cleanup = () => {
       clearTimeout(timeout);
       iframe.onload = iframe.onerror = null;
       URL.revokeObjectURL(url);
@@ -606,6 +626,7 @@ const bootstrapCloneDocument = (iframe: HTMLIFrameElement, skeleton: string): Pr
     };
     iframe.src = url;
   });
+  return waitWithAbort(work, signal, () => cleanup());
 };
 
 export const setClonedBase = (root: HTMLElement, baseURI: string): void => {
@@ -621,10 +642,11 @@ export const setClonedBase = (root: HTMLElement, baseURI: string): void => {
   }
 };
 
-const waitForFrameLoad = (doc: Document): Promise<void> => {
+const waitForFrameLoad = (doc: Document, signal?: AbortSignal): Promise<void> => {
   if (doc.readyState === "complete") return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const cleanup = () => {
+  let cleanup: () => void;
+  const work = new Promise<void>((resolve, reject) => {
+    cleanup = () => {
       doc.removeEventListener("readystatechange", check);
       clearTimeout(timeout);
     };
@@ -640,6 +662,7 @@ const waitForFrameLoad = (doc: Document): Promise<void> => {
     }, 30000);
     doc.addEventListener("readystatechange", check);
   });
+  return waitWithAbort(work, signal, () => cleanup());
 };
 
 const ignoredStyleProperties = [

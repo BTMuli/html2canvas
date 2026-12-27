@@ -56,6 +56,7 @@ const sleep = async (timeout: number) =>
   await new Promise((resolve) => setTimeout(resolve, timeout));
 
 class ImageMock {
+  removeAttribute = jest.fn();
   src?: string;
   crossOrigin?: string;
   onload?: (() => void) | null;
@@ -66,6 +67,7 @@ class ImageMock {
 }
 
 class XMLHttpRequestMock {
+  abort = jest.fn();
   sent: boolean;
   status: number;
   timeout: number;
@@ -127,6 +129,38 @@ describe("cache-storage", () => {
     xhr.splice(0, xhr.length);
     images.splice(0, images.length);
   });
+  it("cancels pending images and releases their timers", async () => {
+    jest.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const { cache } = createMockContext("http://example.com", {
+        signal: controller.signal,
+        imageTimeout: 10000,
+      });
+      const url = "http://example.com/pending.jpg";
+      await cache.addImage(url);
+      controller.abort();
+      await expect(cache.match(url)).rejects.toMatchObject({ name: "AbortError" });
+      expect(images[0].removeAttribute).toHaveBeenCalledWith("src");
+      expect(images[0].onload).toBeNull();
+      expect(images[0].onerror).toBeNull();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("aborts pending proxy requests", async () => {
+    const controller = new AbortController();
+    const { cache } = createMockContext("http://example.com", { signal: controller.signal });
+    const url = "http://another.example.com/pending.jpg";
+    await cache.addImage(url);
+    controller.abort();
+    await expect(cache.match(url)).rejects.toMatchObject({ name: "AbortError" });
+    expect(xhr[0].abort).toHaveBeenCalledTimes(1);
+    expect(images).toHaveLength(0);
+  });
+
   it("addImage adds images to cache", async () => {
     const { cache } = createMockContext("http://example.com", { proxy: null });
     await cache.addImage("http://example.com/test.jpg");

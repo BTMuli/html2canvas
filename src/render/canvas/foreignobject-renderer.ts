@@ -1,3 +1,4 @@
+import { throwIfAborted, waitWithAbort } from "../../core/abort";
 import { RenderConfigurations } from "./canvas-renderer";
 import { createForeignObjectSVG } from "../../core/features";
 import { asString } from "../../css/types/color";
@@ -35,7 +36,8 @@ export class ForeignObjectRenderer extends Renderer {
       element,
     );
 
-    const img = await loadSerializedSVG(svg);
+    const img = await loadSerializedSVG(svg, this.context.signal);
+    throwIfAborted(this.context.signal);
 
     if (this.options.backgroundColor) {
       this.ctx.fillStyle = asString(this.options.backgroundColor);
@@ -57,9 +59,9 @@ export class ForeignObjectRenderer extends Renderer {
   }
 }
 
-export const loadSerializedSVG = (svg: Node): Promise<HTMLImageElement> =>
-  new Promise((resolve, reject) => {
-    const img = new Image();
+export const loadSerializedSVG = (svg: Node, signal?: AbortSignal): Promise<HTMLImageElement> => {
+  const img = new Image();
+  const work = new Promise<HTMLImageElement>((resolve, reject) => {
     img.onload = () => {
       resolve(img);
     };
@@ -67,3 +69,8 @@ export const loadSerializedSVG = (svg: Node): Promise<HTMLImageElement> =>
 
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
   });
+  return waitWithAbort(work, signal, () => {
+    img.onload = img.onerror = null;
+    img.removeAttribute("src");
+  });
+};

@@ -94,6 +94,29 @@ describe("clone resources", () => {
     expect(settled).toHaveBeenCalledWith(true);
   });
 
+  it("cleans up stalled sheets, images and fonts on cancellation", async () => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const image = pendingImage();
+    const link = stylesheet();
+    const removeImage = jest.spyOn(image, "removeEventListener");
+    const removeSheet = jest.spyOn(link, "removeEventListener");
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: { ready: new Promise<void>(() => undefined) },
+    });
+    const resources = cloneResourcesReady(document, { signal, imageTimeout: 0 });
+    const fonts = waitForFontsReady(document, 100, undefined, signal);
+    controller.abort();
+    await expect(resources).rejects.toMatchObject({ name: "AbortError" });
+    await expect(fonts).rejects.toMatchObject({ name: "AbortError" });
+    for (const remove of [removeImage, removeSheet]) {
+      expect(remove).toHaveBeenCalledWith("load", expect.any(Function));
+      expect(remove).toHaveBeenCalledWith("error", expect.any(Function));
+    }
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
   it("uses fallback fonts on rejection", async () => {
     Object.defineProperty(document, "fonts", {
       configurable: true,

@@ -1,3 +1,4 @@
+import { throwIfAborted, waitWithAbort } from "./abort";
 import { FEATURES } from "./features";
 import { Context } from "./context";
 
@@ -64,6 +65,8 @@ export class Cache {
   }
 
   private async loadImage(key: string) {
+    const { signal } = this.context;
+    throwIfAborted(signal);
     const isSameOrigin = CacheStorage.isSameOrigin(key);
     const useCORS =
       !isInlineImage(key) &&
@@ -91,6 +94,7 @@ export class Cache {
     let src = key;
     if (useProxy) {
       src = await this.proxy(src);
+      throwIfAborted(signal);
     }
 
     this.context.logger.debug(`Added image ${key.substring(0, 256)}`);
@@ -99,7 +103,7 @@ export class Cache {
     let fallback: ReturnType<typeof setTimeout> | undefined;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      return await new Promise<HTMLImageElement>((resolve, reject) => {
+      const work = new Promise<HTMLImageElement>((resolve, reject) => {
         img.onload = () => resolve(img);
         img.onerror = reject;
         // iOS Safari 10.3 taints canvas with data URLs unless crossOrigin is anonymous.
@@ -117,8 +121,10 @@ export class Cache {
           );
         }
       });
+      return await waitWithAbort(work, signal);
     } finally {
       img.onload = img.onerror = null;
+      if (signal?.aborted) img.removeAttribute("src");
       if (fallback !== undefined) clearTimeout(fallback);
       if (timeout !== undefined) clearTimeout(timeout);
     }
@@ -141,17 +147,18 @@ export class Cache {
 
     const key = src.substring(0, 256);
 
-    return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let reader: FileReader | undefined;
+    const work = new Promise<string>((resolve, reject) => {
       const responseType = FEATURES.SUPPORT_RESPONSE_TYPE ? "blob" : "text";
-      const xhr = new XMLHttpRequest();
       xhr.onload = () => {
         if (xhr.status === 200) {
           if (responseType === "text") {
             resolve(xhr.response);
           } else {
-            const reader = new FileReader();
-            reader.addEventListener("load", () => resolve(reader.result as string), false);
-            reader.addEventListener("error", (e) => reject(e), false);
+            const fileReader = (reader = new FileReader());
+            reader.onload = () => resolve(fileReader.result as string);
+            reader.onerror = reject;
             reader.readAsDataURL(xhr.response);
           }
         } else {
@@ -177,6 +184,14 @@ export class Cache {
       }
 
       xhr.send();
+    });
+    return waitWithAbort(work, this.context.signal, () => {
+      xhr.onload = xhr.onerror = xhr.ontimeout = null;
+      xhr.abort();
+      if (reader) {
+        reader.onload = reader.onerror = null;
+        reader.abort();
+      }
     });
   }
 }

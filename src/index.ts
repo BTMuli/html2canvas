@@ -1,3 +1,4 @@
+import { throwIfAborted } from "./core/abort";
 import { Bounds, parseBounds, parseDocumentSize } from "./css/layout/bounds";
 import { COLORS, isTransparent, parseColor } from "./css/types/color";
 import {
@@ -16,10 +17,14 @@ import {
 import { ForeignObjectRenderer } from "./render/canvas/foreignobject-renderer";
 import { Context, ContextOptions } from "./core/context";
 
+export type ProgressPhase = "clone" | "parse" | "layout" | "render";
+
 export type Options = CloneOptions &
   WindowOptions &
   RenderOptions &
   ContextOptions & {
+    /** Milliseconds since the previous milestone. Callback failures are logged. */
+    onProgress?: (phase: ProgressPhase, progress: number, durationMs: number) => void;
     backgroundColor: string | null;
     foreignObjectRendering: boolean;
     removeContainer?: boolean;
@@ -45,6 +50,8 @@ const renderElement = async (
   if (!element || typeof element !== "object") {
     return Promise.reject("Invalid element provided as first argument");
   }
+  const { signal, onProgress } = opts;
+  throwIfAborted(signal);
   const ownerDocument = element.ownerDocument;
 
   if (!ownerDocument) {
@@ -66,6 +73,7 @@ const renderElement = async (
 
   const contextOptions = {
     logging: opts.logging ?? true,
+    signal,
     cache: opts.cache,
     ...resourceOptions,
   };
@@ -86,6 +94,22 @@ const renderElement = async (
 
   const context = new Context(contextOptions, windowBounds);
 
+  let lastTime = context.logger.getTime();
+  const progress = (phase: ProgressPhase, percent: number) => {
+    throwIfAborted(signal);
+    if (!onProgress) return;
+    const now = context.logger.getTime();
+    const duration = Math.max(0, now - lastTime);
+    lastTime = now;
+    const failed = (error: unknown) => context.logger.error("onProgress callback failed", error);
+    try {
+      Promise.resolve(onProgress(phase, percent, duration)).catch(failed);
+    } catch (error) {
+      failed(error);
+    }
+    if (percent < 100) throwIfAborted(signal);
+  };
+
   const foreignObjectRendering = opts.foreignObjectRendering ?? false;
 
   const cloneOptions: CloneConfigurations = {
@@ -104,6 +128,7 @@ const renderElement = async (
     } scrolled to ${-windowBounds.left},${-windowBounds.top}`,
   );
 
+  progress("clone", 10);
   const documentCloner = new DocumentCloner(context, element, cloneOptions);
   const clonedElement = documentCloner.clonedReferenceElement;
   if (!clonedElement) {
@@ -112,7 +137,9 @@ const renderElement = async (
 
   const container = await documentCloner.toIFrame(ownerDocument, windowBounds);
 
+  let canvas: HTMLCanvasElement;
   try {
+    progress("clone", 30);
     const { width, height, left, top } =
       isBodyElement(clonedElement) || isHTMLElement(clonedElement)
         ? parseDocumentSize(clonedElement.ownerDocument)
@@ -132,9 +159,8 @@ const renderElement = async (
       height: opts.height ?? Math.ceil(height),
     };
 
-    let canvas;
-
     if (foreignObjectRendering) {
+      progress("layout", 60);
       context.logger.debug(`Document cloned, using foreign object rendering`);
       const renderer = new ForeignObjectRenderer(context, renderOptions);
       canvas = await renderer.render(clonedElement);
@@ -145,6 +171,7 @@ const renderElement = async (
 
       context.logger.debug(`Starting DOM parsing`);
       const root = parseTree(context, clonedElement);
+      progress("parse", 50);
 
       if (
         backgroundColor === root.styles.backgroundColor &&
@@ -158,12 +185,12 @@ const renderElement = async (
         `Starting renderer for element at ${renderOptions.x},${renderOptions.y} with size ${renderOptions.width}x${renderOptions.height}`,
       );
 
+      progress("layout", 60);
       const renderer = new CanvasRenderer(context, renderOptions);
       canvas = await renderer.render(root);
     }
 
-    context.logger.debug(`Finished rendering`);
-    return canvas;
+    progress("render", 90);
   } finally {
     if (opts.removeContainer ?? true) {
       if (!DocumentCloner.destroy(container)) {
@@ -171,6 +198,9 @@ const renderElement = async (
       }
     }
   }
+  context.logger.debug(`Finished rendering`);
+  progress("render", 100);
+  return canvas;
 };
 
 // Unlike CSS declarations, the backgroundColor option has not gone through computed style.

@@ -15,6 +15,7 @@
 | `imageTimeout`           | `15000`                            | Image loading timeout in milliseconds; `0` disables the timeout.                                                                                                                 |
 | `logging`                | `true`                             | Enable diagnostic logging.                                                                                                                                                       |
 | `onclone`                | None                               | Callback receiving the cloned document and element. It may return void or a promise, which is awaited before rendering. Changes do not affect the original document.             |
+| `onProgress`             | None                               | Receive the phase, percentage and milliseconds since the previous milestone. See [progress and cancellation](#progress-and-cancellation).                                        |
 | `proxy`                  | None                               | Proxy URL for cross-origin image loading (see [example proxy](https://github.com/niklasvh/html2canvas-proxy-nodejs)).                                                            |
 | `removeContainer`        | `true`                             | Remove the cloned iframe after rendering, including after failures. Set to `false` to retain it for debugging.                                                                   |
 | `scale`                  | `window.devicePixelRatio` (or `1`) | Output pixel density. Increasing it increases canvas size and memory usage.                                                                                                      |
@@ -23,12 +24,31 @@
 | `height`                 | Element height                     | Logical capture height. The document root or body uses document dimensions.                                                                                                      |
 | `x`                      | `0`                                | Horizontal crop offset relative to the capture origin.                                                                                                                           |
 | `y`                      | `0`                                | Vertical crop offset relative to the capture origin.                                                                                                                             |
+| `signal`                 | None                               | An AbortSignal for this capture. Cancellation rejects with an AbortError.                                                                                                        |
 | `scrollX`                | `window.pageXOffset`               | Horizontal scroll position of the cloned window.                                                                                                                                 |
 | `scrollY`                | `window.pageYOffset`               | Vertical scroll position of the cloned window.                                                                                                                                   |
 | `windowWidth`            | `window.innerWidth`                | Cloned viewport width; can affect media queries and layout.                                                                                                                      |
 | `windowHeight`           | `window.innerHeight`               | Cloned viewport height; can affect media queries and layout.                                                                                                                     |
 
 Use the `data-html2canvas-ignore` attribute to exclude an element and its descendants from the cloned rendering tree.
+
+## Progress and cancellation
+
+Pass an optional `AbortSignal` to stop a capture. The default renderer checks for cancellation before cloning, while waiting for resources or an asynchronous `onclone`, and between drawing operations. Synchronous JavaScript and individual Canvas operations run to completion. The renderer stops waiting for caller-owned work such as a shared cache or an asynchronous callback. That work can still finish independently. Cancellation respects `removeContainer` and can leave partial pixels on a supplied canvas.
+
+`onProgress(phase, percent, durationMs)` reports coarse milestones. The default path emits `clone` at 10 and 30, `parse` at 50, `layout` at 60 and `render` at 90 and 100. The experimental foreign-object path skips `parse`. The last event follows cleanup and is omitted on cancellation or failure. Exceptions and rejected promises from the observer are logged without stopping a capture. The duration measures time since the previous event, including work in synchronous callbacks.
+
+```js
+const controller = new AbortController();
+const capture = html2canvas(element, {
+  signal: controller.signal,
+  onProgress(phase, percent, durationMs) {
+    console.log(phase, percent, durationMs);
+  },
+});
+// Call controller.abort() from your cancel handler.
+const canvas = await capture;
+```
 
 ## Clone timing
 

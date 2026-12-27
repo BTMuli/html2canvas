@@ -82,6 +82,7 @@ import { setCanvasFont } from "./font";
 import { drawCollapsedBorders } from "../collapsed-borders";
 import { decorationLength } from "../text-decoration";
 import { TextDecorationStyle } from "../../css/property-descriptors/text-decoration";
+import { throwIfAborted, waitWithAbort } from "../../core/abort";
 import { IMAGE_RENDERING } from "../../css/property-descriptors/image-rendering";
 
 export type RenderConfigurations = RenderOptions & {
@@ -195,7 +196,21 @@ export class CanvasRenderer extends Renderer {
     this.ctx.restore();
   }
 
+  private lastYield = Date.now();
+
+  // Promise continuations alone can starve an abort dispatched by a timer or UI event.
+  private async checkpoint(): Promise<void> {
+    const { signal } = this.context;
+    throwIfAborted(signal);
+    if (Date.now() - this.lastYield >= 16) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      this.lastYield = Date.now();
+      throwIfAborted(signal);
+    }
+  }
+
   async renderStack(stack: StackingContext): Promise<void> {
+    if (this.context.signal) await this.checkpoint();
     const styles = stack.element.container.styles;
     if (styles.isSubtreeVisible()) {
       if ((styles.filters.length || styles.maskImage) && this.canvas.width && this.canvas.height) {
@@ -346,6 +361,7 @@ export class CanvasRenderer extends Renderer {
   }
 
   async renderNode(paint: ElementPaint): Promise<void> {
+    if (this.context.signal) await this.checkpoint();
     if (contains(paint.container.flags, FLAGS.DEBUG_RENDER)) {
       debugger;
     }
@@ -619,6 +635,11 @@ export class CanvasRenderer extends Renderer {
     }
   }
 
+  private loadImage(url: string): Promise<HTMLImageElement> {
+    // A supplied cache may outlive this screenshot and cannot be cancelled here.
+    return waitWithAbort(Promise.resolve(this.context.cache.match(url)), this.context.signal);
+  }
+
   async renderNodeContent(paint: ElementPaint): Promise<void> {
     this.applyEffects(paint.getEffects(EffectTarget.CONTENT, this.isolationRoot));
     const container = paint.container;
@@ -630,9 +651,10 @@ export class CanvasRenderer extends Renderer {
 
     if (container instanceof ImageElementContainer) {
       try {
-        const image = await this.context.cache.match(container.src);
+        const image = await this.loadImage(container.src);
         this.renderReplacedElement(container, curves, image);
       } catch (e) {
+        throwIfAborted(this.context.signal);
         this.context.logger.error(`Error loading image ${container.src}`);
       }
     }
@@ -643,9 +665,10 @@ export class CanvasRenderer extends Renderer {
 
     if (container instanceof SVGElementContainer) {
       try {
-        const image = await this.context.cache.match(container.svg);
+        const image = await this.loadImage(container.svg);
         this.renderReplacedElement(container, curves, image);
       } catch (e) {
+        throwIfAborted(this.context.signal);
         this.context.logger.error(`Error loading svg ${container.svg.substring(0, 255)}`);
       }
     }
@@ -783,7 +806,7 @@ export class CanvasRenderer extends Renderer {
           let image;
           const url = (img as CSSURLImage).url;
           try {
-            image = await this.context.cache.match(url);
+            image = await this.loadImage(url);
             this.ctx.save();
             const restoreSmoothing = configureImageSmoothing(
               this.ctx,
@@ -801,6 +824,7 @@ export class CanvasRenderer extends Renderer {
               this.ctx.restore();
             }
           } catch (e) {
+            throwIfAborted(this.context.signal);
             this.context.logger.error(`Error loading list-style-image ${url}`);
           }
         }
@@ -1048,8 +1072,9 @@ export class CanvasRenderer extends Renderer {
           let image;
           const url = (backgroundImage as CSSURLImage).url;
           try {
-            image = await this.context.cache.match(url);
+            image = await this.loadImage(url);
           } catch (e) {
+            throwIfAborted(this.context.signal);
             this.context.logger.error(`Error loading background-image ${url}`);
           }
 
@@ -1466,10 +1491,14 @@ export class CanvasRenderer extends Renderer {
 
     const stack = parseStackingContexts(element);
 
-    await this.renderStack(stack);
-    this.applyEffects([]);
-    this.ctx.translate(this.options.x, this.options.y);
-    return this.canvas;
+    try {
+      await this.renderStack(stack);
+      throwIfAborted(this.context.signal);
+      return this.canvas;
+    } finally {
+      this.applyEffects([]);
+      this.ctx.translate(this.options.x, this.options.y);
+    }
   }
 }
 

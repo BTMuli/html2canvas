@@ -1,4 +1,8 @@
 export class Logger {
+  getTime(): number {
+    return 0;
+  }
+
   debug(): void {}
 
   static create(): void {}

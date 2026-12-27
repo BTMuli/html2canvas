@@ -4,6 +4,7 @@ import { Bounds } from "../css/layout/bounds";
 
 export type ContextOptions = {
   logging: boolean;
+  signal?: AbortSignal;
   cache?: Cache;
 } & ResourceOptions;
 
@@ -11,6 +12,7 @@ export class Context {
   private readonly instanceName = `#${Context.instanceCount++}`;
   readonly logger: Logger;
   readonly cache: Cache;
+  readonly signal?: AbortSignal;
 
   private static instanceCount = 1;
 
@@ -18,6 +20,7 @@ export class Context {
     options: ContextOptions,
     public windowBounds: Bounds,
   ) {
+    this.signal = options.signal;
     this.logger = new Logger({ id: this.instanceName, enabled: options.logging });
     this.cache = options.cache ?? new Cache(this, options);
   }
