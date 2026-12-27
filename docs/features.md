@@ -67,6 +67,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - position
 - right
 - rotate (individual 2D rotation)
+- scale (individual 2D scaling)
 - text-align
 - text-decoration
   - text-decoration-color
@@ -80,6 +81,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - text-underline-position (`under`)
 - top
 - transform (**Limited support**)
+- translate (individual 2D translation)
 - visibility
 - white-space
 - width
@@ -127,7 +129,7 @@ Both shapes accept pixels, percentages, zero and additive `calc()` expressions s
 
 **Stacking.** With `isolation: isolate`, descendants with negative `z-index` paint above the isolated element's background and stay inside its stacking context. `mix-blend-mode` remains unsupported.
 
-**Rotation.** The renderer combines `rotate: 30deg` or `rotate: z 30deg` with `transform` around `transform-origin`. It supports 2D rotation only. See the [combined rendering examples](../tests/reftests/composited-css.html).
+**2D transforms.** The renderer combines `translate`, `rotate`, `scale` and the `transform` list in that order around one `transform-origin`. Percentage offsets and sums of pixels and percentages in `calc()` use the untransformed border box. Scaling can be nonuniform or negative. Individual three-dimensional transforms are unsupported. See the [combined rendering examples](../tests/reftests/composited-css.html).
 
 ## Outlines, tables and controls
 

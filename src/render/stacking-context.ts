@@ -20,6 +20,7 @@ import { POSITION } from "../css/property-descriptors/position";
 import { contentBox, paddingBox } from "./box-sizing";
 import { Vector } from "./vector";
 import { insetPath } from "./inset";
+import { Matrix, multiplyMatrices } from "../css/property-descriptors/transform";
 import { getAbsoluteValue } from "../css/types/length-percentage";
 import { CollapsedBorders, prepareCollapsedBorders } from "./collapsed-borders";
 
@@ -72,11 +73,17 @@ export class ElementPaint {
       this.effects.push(new OpacityEffect(this.container.styles.opacity));
     }
 
-    if (this.container.styles.transform !== null) {
+    if (container.styles.isTransformed()) {
       const [originX, originY] = this.container.styles.transformOrigin;
       const offsetX = container.bounds.left + getAbsoluteValue(originX, container.bounds.width);
       const offsetY = container.bounds.top + getAbsoluteValue(originY, container.bounds.height);
-      const matrix = this.container.styles.transform;
+      const { translate, transform } = container.styles;
+      let matrix: Matrix = transform ?? [1, 0, 0, 1, 0, 0];
+      if (translate) {
+        const x = translate[0].fraction * container.bounds.width + translate[0].px;
+        const y = translate[1].fraction * container.bounds.height + translate[1].px;
+        matrix = multiplyMatrices([1, 0, 0, 1, x, y], matrix);
+      }
       this.effects.push(new TransformEffect(offsetX, offsetY, matrix));
     }
 

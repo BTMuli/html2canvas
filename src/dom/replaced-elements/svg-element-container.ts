@@ -114,12 +114,13 @@ export class SVGElementContainer extends ElementContainer {
     super(context, img);
     // The renderer applies the outer matrix. Measure and serialize without it,
     // restoring the exact inline declarations for a retained clone.
-    const transformed = this.styles.transform !== null;
+    const transformed = this.styles.isTransformed();
     const inline = transformed ? img.getAttribute("style") : null;
     try {
       if (transformed) {
-        img.style.setProperty("transform", "none", "important");
-        img.style.setProperty("rotate", "none", "important");
+        for (const property of ["transform", "translate", "rotate", "scale"]) {
+          img.style.setProperty(property, "none", "important");
+        }
         this.bounds = parseBounds(context, img);
       }
       this.svg = `data:image/svg+xml,${encodeURIComponent(

@@ -37,12 +37,13 @@ export class ElementContainer {
         element.style.animationDuration = "0s";
       }
 
-      if (this.styles.transform !== null) {
-        // getBoundingClientRect takes transforms into account
-        element.style.setProperty("transform", "none", "important");
-        // Individual rotate is applied outside the transform shorthand and must
-        // also be removed before measuring the untransformed layout bounds.
-        element.style.setProperty("rotate", "none", "important");
+      // getBoundingClientRect takes transforms into account. The renderer
+      // reapplies the individual properties at paint time, so remove every
+      // 2D contribution while reading layout bounds.
+      if (this.styles.isTransformed()) {
+        for (const property of ["transform", "translate", "rotate", "scale"]) {
+          element.style.setProperty(property, "none", "important");
+        }
       }
     }
 

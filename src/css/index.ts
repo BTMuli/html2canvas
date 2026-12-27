@@ -55,7 +55,9 @@ import { textAlign } from "./property-descriptors/text-align";
 import { position, POSITION } from "./property-descriptors/position";
 import { textShadow } from "./property-descriptors/text-shadow";
 import { textTransform } from "./property-descriptors/text-transform";
-import { multiplyMatrices, parseRotate, transform } from "./property-descriptors/transform";
+import { translate } from "./property-descriptors/translate";
+import { scale } from "./property-descriptors/scale";
+import { Matrix, multiplyMatrices, parseRotate, transform } from "./property-descriptors/transform";
 import { transformOrigin } from "./property-descriptors/transform-origin";
 import { visibility, VISIBILITY } from "./property-descriptors/visibility";
 import { wordBreak } from "./property-descriptors/word-break";
@@ -176,6 +178,8 @@ export class CSSParsedDeclaration {
   textOverflow: string;
   textShadow: ReturnType<typeof textShadow.parse>;
   textTransform: ReturnType<typeof textTransform.parse>;
+  translate: ReturnType<typeof translate.parse>;
+  scale: ReturnType<typeof scale.parse>;
   transform: ReturnType<typeof transform.parse>;
   transformOrigin: ReturnType<typeof transformOrigin.parse>;
   visibility: ReturnType<typeof visibility.parse>;
@@ -313,6 +317,13 @@ export class CSSParsedDeclaration {
     this.textShadow = parse(context, textShadow, declaration.textShadow);
     this.textTransform = parse(context, textTransform, declaration.textTransform);
     this.transform = parse(context, transform, declaration.transform);
+    this.translate = parse(context, translate, declaration.translate);
+    this.scale = parse(context, scale, declaration.scale);
+    // Translation needs the untransformed border box and is applied at paint time.
+    if (this.scale) {
+      const scaling: Matrix = [this.scale[0], 0, 0, this.scale[1], 0, 0];
+      this.transform = this.transform ? multiplyMatrices(scaling, this.transform) : scaling;
+    }
     const rotation = parseRotate(context, declaration.rotate);
     if (rotation)
       this.transform = this.transform ? multiplyMatrices(rotation, this.transform) : rotation;
@@ -360,7 +371,7 @@ export class CSSParsedDeclaration {
   }
 
   isTransformed(): boolean {
-    return this.transform !== null;
+    return this.transform !== null || this.translate !== null;
   }
 
   isPositioned(): boolean {
