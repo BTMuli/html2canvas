@@ -33,7 +33,7 @@ export const calculateBackgroundPaintingArea = (
   backgroundClip: BACKGROUND_CLIP,
   element: ElementContainer,
 ): Bounds => {
-  if (backgroundClip === BACKGROUND_CLIP.BORDER_BOX) {
+  if (backgroundClip === BACKGROUND_CLIP.BORDER_BOX || backgroundClip === BACKGROUND_CLIP.TEXT) {
     return element.bounds;
   }
 

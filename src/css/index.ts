@@ -114,6 +114,7 @@ export class CSSParsedDeclaration {
   borderImage: ReturnType<typeof parseBorderImage>;
   backgroundBlendMode: GlobalCompositeOperation[];
   mixBlendMode: GlobalCompositeOperation;
+  textFillColor: Color;
   backgroundClip: ReturnType<typeof backgroundClip.parse>;
   backgroundColor: Color;
   backgroundImage: ReturnType<typeof backgroundImage.parse>;
@@ -210,7 +211,13 @@ export class CSSParsedDeclaration {
         ? parse(context, color, declaration.accentColor)
         : null;
     this.animationDuration = parse(context, duration, declaration.animationDuration);
-    this.backgroundClip = parse(context, backgroundClip, declaration.backgroundClip);
+    this.backgroundClip = parse(
+      context,
+      backgroundClip,
+      declaration.backgroundClip ||
+        declaration.getPropertyValue("-webkit-background-clip") ||
+        "border-box",
+    );
     this.backgroundBlendMode = (declaration.backgroundBlendMode || "normal")
       .split(/,\s*/)
       .map(blendOperation);
@@ -260,6 +267,8 @@ export class CSSParsedDeclaration {
         ? null
         : clipPath;
     this.color = parse(context, color, declaration.color);
+    const fill = declaration.getPropertyValue("-webkit-text-fill-color");
+    this.textFillColor = fill && fill !== "currentcolor" ? parse(context, color, fill) : this.color;
     this.filters = parseFilters(context, declaration.filter, this.color);
     this.backdropFilters = parseFilters(
       context,

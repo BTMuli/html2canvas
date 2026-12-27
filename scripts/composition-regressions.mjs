@@ -7,6 +7,8 @@ const url = "url(data:image/svg+xml;base64," + Buffer.from(border).toString("bas
 const box = (style, content = "") =>
   `<div style="width:120px;height:48px;${style}">${content}</div>`;
 const blend = box("background:blue;mix-blend-mode:multiply");
+const text =
+  "font:bold 32px/48px Arial,sans-serif;color:transparent;background:linear-gradient(90deg,red 50%,blue 50%);background-clip:text;";
 export const compositionCases = {
   "border-image": box(`border:10px solid black;border-image:${url} 10 fill stretch`),
   "border-repeat": box(`border:10px solid black;border-image:${url} 10 repeat round`),
@@ -26,6 +28,9 @@ export const compositionCases = {
     "background:red",
     box("mix-blend-mode:multiply;clip-path:inset(0 40px 0 0);filter:invert(1);background:yellow"),
   ),
+  "glyph-gradient": box(text, "HH<span>HH</span>"),
+  "glyph-shadow": box(text + "text-shadow:0 8px 0 lime", "HHHH"),
+  "text-fill": box("font:bold 32px/48px Arial;color:red;-webkit-text-fill-color:blue", "HHHH"),
 };
 
 export async function compareCase(page, bundle, markup) {
@@ -108,12 +113,24 @@ export async function compareCase(page, bundle, markup) {
 export function checkComposition(check, bundle) {
   for (const scale of [1, 2.5]) {
     check(
-      `border images and blending at ${scale}x`,
+      `border images, blending and glyph masks at ${scale}x`,
       async (page) => {
         for (const [id, markup] of Object.entries(compositionCases)) {
           const data = await compareCase(page, bundle, markup);
           const message = id + " " + JSON.stringify(data);
-          if (id === "border-repeat") {
+          if (id.startsWith("glyph") || id === "text-fill") {
+            assert.ok(data.boundsDelta <= Math.ceil(scale), message);
+            for (const [i, value] of data.native.entries()) {
+              assert.ok(
+                Math.abs(value - data.actual[i]) <=
+                  Math.max(
+                    2,
+                    value * (id === "glyph-shadow" && i === 2 && scale === 1 ? 0.25 : 0.18),
+                  ),
+                message,
+              );
+            }
+          } else if (id === "border-repeat") {
             // Some engines antialias rounded tile boundaries. Never allow
             // a visible seam in a flat 3x3 region of the native border.
             assert.ok(data.interiorMax <= 4 && data.largeDeltas <= 160 * scale, message);

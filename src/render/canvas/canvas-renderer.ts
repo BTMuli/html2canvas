@@ -427,7 +427,11 @@ export class CanvasRenderer extends Renderer {
     ];
   }
 
-  async renderTextNode(text: TextContainer, styles: CSSParsedDeclaration): Promise<void> {
+  async renderTextNode(
+    text: TextContainer,
+    styles: CSSParsedDeclaration,
+    mask = false,
+  ): Promise<void> {
     const [font] = this.createFontStyle(styles);
 
     this.ctx.save();
@@ -437,34 +441,42 @@ export class CanvasRenderer extends Renderer {
     this.ctx.textAlign = "left";
     this.ctx.textBaseline = "alphabetic";
     const { baseline, middle } = this.fontMetrics.getMetrics(font);
-    const paintOrder = styles.paintOrder;
+    const paintOrder = mask ? [PAINT_ORDER_LAYER.FILL] : styles.paintOrder;
 
     text.textBounds.forEach((text) => {
       paintOrder.forEach((paintOrderLayer) => {
         switch (paintOrderLayer) {
           case PAINT_ORDER_LAYER.FILL:
-            this.ctx.fillStyle = asString(styles.color);
-            this.renderTextWithLetterSpacing(text, styles.letterSpacing, baseline);
-            const textShadows: TextShadow = styles.textShadow;
+            const fill = styles.textFillColor;
+            const textShadows: TextShadow = mask ? [] : styles.textShadow;
 
             if (textShadows.length && text.text.trim().length) {
               textShadows
                 .slice(0)
                 .reverse()
                 .forEach((textShadow) => {
+                  this.ctx.save();
+                  // Draw the opaque shadow source outside the bitmap. Transparent text
+                  // still casts a shadow over a glyph-clipped background.
+                  const distance =
+                    (this.canvas.width + Math.abs(text.bounds.left) * this.options.scale + 2) * 2;
+                  const matrix = this.ctx.getTransform?.();
+                  this.ctx.fillStyle = "#000";
+                  this.ctx.translate(-distance, 0);
                   this.ctx.shadowColor = asString(textShadow.color);
-                  this.ctx.shadowOffsetX = textShadow.offsetX.number * this.options.scale;
-                  this.ctx.shadowOffsetY = textShadow.offsetY.number * this.options.scale;
+                  this.ctx.shadowOffsetX =
+                    textShadow.offsetX.number * this.options.scale +
+                    distance * (matrix?.a ?? this.options.scale);
+                  this.ctx.shadowOffsetY =
+                    textShadow.offsetY.number * this.options.scale + distance * (matrix?.b ?? 0);
                   this.ctx.shadowBlur = textShadow.blur.number * this.options.scale;
 
                   this.renderTextWithLetterSpacing(text, styles.letterSpacing, baseline);
+                  this.ctx.restore();
                 });
-
-              this.ctx.shadowColor = "";
-              this.ctx.shadowOffsetX = 0;
-              this.ctx.shadowOffsetY = 0;
-              this.ctx.shadowBlur = 0;
             }
+            this.ctx.fillStyle = mask ? "#000" : asString(fill);
+            this.renderTextWithLetterSpacing(text, styles.letterSpacing, baseline);
 
             break;
           case PAINT_ORDER_LAYER.STROKE:
@@ -482,7 +494,7 @@ export class CanvasRenderer extends Renderer {
         }
       });
     });
-    this.renderTextDecorations(text, styles, baseline, middle);
+    if (!mask) this.renderTextDecorations(text, styles, baseline, middle);
     this.ctx.restore();
   }
 
@@ -1180,7 +1192,19 @@ export class CanvasRenderer extends Renderer {
     this.ctx.fill();
   }
 
-  // Isolate CSS background layers from the page backdrop.
+  private async paintGlyphs(container: ElementContainer): Promise<void> {
+    if (container.styles.isVisible()) {
+      for (const node of container.textNodes)
+        await this.renderTextNode(node, container.styles, true);
+    }
+    for (const child of container.elements) {
+      if (!child.styles.isPositioned() && !child.styles.isTransformed())
+        await this.paintGlyphs(child);
+    }
+  }
+
+  // Isolate CSS background layers from the page backdrop. A text clip is an
+  // alpha mask over the complete layer, including all in-flow glyph runs.
   private async paintLayeredBackground(paint: ElementPaint): Promise<void> {
     const { container, curves } = paint;
     const { styles, bounds } = container;
@@ -1206,6 +1230,11 @@ export class CanvasRenderer extends Renderer {
     const clips = styles.backgroundClip;
     const modes = styles.backgroundBlendMode;
     const count = styles.backgroundImage.length;
+    let glyphs: CanvasRenderer | undefined;
+    if (clips.indexOf(BACKGROUND_CLIP.TEXT) !== -1) {
+      glyphs = layer();
+      await glyphs.paintGlyphs(container);
+    }
     for (let i = count; i >= 0; i--) {
       const color = i === count;
       if (color && isTransparent(styles.backgroundColor)) continue;
@@ -1222,6 +1251,10 @@ export class CanvasRenderer extends Renderer {
       ctx.restore();
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (clip === BACKGROUND_CLIP.TEXT && glyphs) {
+        ctx.globalCompositeOperation = "destination-in";
+        ctx.drawImage(glyphs.canvas, 0, 0);
+      }
       group.ctx.save();
       group.ctx.setTransform(1, 0, 0, 1, 0, 0);
       group.ctx.globalCompositeOperation = color ? "source-over" : modes[index % modes.length];
@@ -1299,7 +1332,10 @@ export class CanvasRenderer extends Renderer {
 
     if (hasBackground || styles.boxShadow.length) {
       if (hasBackground) {
-        if (styles.backgroundBlendMode.some((mode) => mode !== "source-over")) {
+        if (
+          styles.backgroundClip.indexOf(BACKGROUND_CLIP.TEXT) !== -1 ||
+          styles.backgroundBlendMode.some((mode) => mode !== "source-over")
+        ) {
           await this.paintLayeredBackground(paint);
         } else await this.paintSimpleBackground(paint, backgroundPaintingArea);
       }
@@ -1580,6 +1616,7 @@ const calculateBackgroundCurvedPaintingArea = (
   curves: BoundCurves,
 ): Path[] => {
   switch (clip) {
+    case BACKGROUND_CLIP.TEXT:
     case BACKGROUND_CLIP.BORDER_BOX:
       return calculateBorderBoxPath(curves);
     case BACKGROUND_CLIP.CONTENT_BOX:
