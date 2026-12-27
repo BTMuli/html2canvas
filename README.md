@@ -12,7 +12,7 @@ html2canvas renders a DOM element into a canvas in the browser. It is not a nati
 These highlights describe the `dev` branch and may include features that are still awaiting release.
 
 - Ordered CSS `filter` and `backdrop-filter` functions, including color adjustments, blur and drop shadows, with a software fallback for readable canvases.
-- [Clipping and compositing](docs/features.md#clipping-and-compositing) with `polygon()`, rounded `inset()`, gradient masks, `isolation: isolate` and individual 2D `rotate`.
+- [Clipping and compositing](docs/features.md#clipping-and-compositing) with basic shapes, SVG paths, layered alpha masks, blend modes and individual 2D transforms.
 - [Text rendering](docs/features.md#text-rendering) with single-line ellipses, `-webkit-line-clamp`, `tabular-nums` and styled underlines.
 - [Outlines, tables and controls](docs/features.md#outlines-tables-and-controls) with positive and negative `outline-offset`, collapsed borders and `accent-color` for checkboxes and radio buttons.
 - Modern CSS colors and nested `color-mix()` in sRGB, linear sRGB and OKLab, image `object-fit` and `object-position`, improved background painting, font metrics, SVG positioning and clipping.
@@ -75,6 +75,8 @@ pnpm run test:browser
 ```
 
 Use `pnpm run test:browser chromium` to select one engine. The suite runs selected reftest assertions, compares solid-color fixtures against native screenshots from that engine, and checks clone lifecycle behavior. Failed native comparisons save both images in `tmp/snapshot-diffs/`. Set `BUNDLE` to compare a different UMD build or `CHROMIUM_PATH` to run a local Chromium-based browser.
+
+Run `node scripts/css-reference-report.mjs chromium` after building to compare fixed CSS fixtures against native screenshots at 2.5×. Use `firefox` or `webkit` to change engines and `BUNDLE` to select another build. The report includes exploratory cases for unsupported features. The browser regression suite checks the supported subset at 1× and 2.5×.
 
 Run `node scripts/benchmark-render.mjs` for an optional local Chromium benchmark. It saves request concurrency, repeated style inputs, SVG serialization times, cold and warm captures and sampled memory in `tmp/p1-perf/results.json`. Set `BUNDLE` to measure another build. Page heap and browser-process working set are separate samples and exclude total GPU memory.
 
