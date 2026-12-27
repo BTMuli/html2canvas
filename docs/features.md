@@ -21,6 +21,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - border
   - border-collapse (`collapse` and `separate`)
   - border-color
+  - border-image (URLs and gradients)
   - border-radius
   - border-style
   - border-width
@@ -138,7 +139,7 @@ The basic shapes accept pixels, percentages, zero and additive `calc()` expressi
 
 **Stacking.** With `isolation: isolate`, descendants with negative `z-index` paint above the isolated element's background and stay inside its stacking context. `mix-blend-mode` remains unsupported.
 
-**Gradients.** Repeating gradients use the distance between their first and last color stops. Very dense repeats that would require more than 16,384 stops use the last color, as do conic gradients without Canvas `createConicGradient()`.
+**Gradients and borders.** Repeating gradients use the distance between their first and last color stops. Very dense repeats that would require more than 16,384 stops use the last color, as do conic gradients without Canvas `createConicGradient()`. Border images use nine slices with optional center fill, widths, outsets and per-axis repetition. When a repeat needs separate draw calls, the renderer stretches the slice above 4,096 tiles.
 
 **2D transforms.** The renderer combines `translate`, `rotate`, `scale` and the `transform` list in that order around one `transform-origin`. Percentage offsets and sums of pixels and percentages in `calc()` use the untransformed border box. Scaling can be nonuniform or negative. Individual three-dimensional transforms are unsupported. See the [combined rendering examples](../tests/reftests/composited-css.html).
 
@@ -167,7 +168,6 @@ The basic shapes accept pixels, percentages, zero and additive `calc()` expressi
 Examples of unsupported CSS properties and functions:
 
 - [background-blend-mode](https://github.com/niklasvh/html2canvas/issues/966)
-- [border-image](https://github.com/niklasvh/html2canvas/issues/1287)
 - [box-decoration-break](https://github.com/niklasvh/html2canvas/issues/552)
 - SVG filter references via `url()` in CSS filter lists
 - [font-variant-ligatures](https://github.com/niklasvh/html2canvas/pull/1085)

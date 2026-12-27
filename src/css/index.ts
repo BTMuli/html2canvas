@@ -1,4 +1,5 @@
 import { CSSPropertyDescriptor, PropertyDescriptorParsingType } from "./IPropertyDescriptor";
+import { parseBorderImage } from "./property-descriptors/border-image";
 import { backgroundClip } from "./property-descriptors/background-clip";
 import { backgroundColor } from "./property-descriptors/background-color";
 import { backgroundImage } from "./property-descriptors/background-image";
@@ -109,6 +110,7 @@ export class CSSParsedDeclaration {
   animationDuration: ReturnType<typeof duration.parse>;
   backdropFilters: Filter[];
   filters: Filter[];
+  borderImage: ReturnType<typeof parseBorderImage>;
   backgroundClip: ReturnType<typeof backgroundClip.parse>;
   backgroundColor: Color;
   backgroundImage: ReturnType<typeof backgroundImage.parse>;
@@ -212,6 +214,7 @@ export class CSSParsedDeclaration {
     this.backgroundPosition = parse(context, backgroundPosition, declaration.backgroundPosition);
     this.backgroundRepeat = parse(context, backgroundRepeat, declaration.backgroundRepeat);
     this.backgroundSize = parse(context, backgroundSize, declaration.backgroundSize);
+    this.borderImage = parseBorderImage(context, declaration);
     this.borderCollapse = declaration.borderCollapse || "separate";
     this.borderTopColor = parse(context, borderTopColor, declaration.borderTopColor);
     this.borderRightColor = parse(context, borderRightColor, declaration.borderRightColor);

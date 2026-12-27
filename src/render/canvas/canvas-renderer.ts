@@ -45,6 +45,7 @@ import {
 } from "../effects";
 import { contains } from "../../core/bitwise";
 import { paintGradient } from "./gradient-rasterizer";
+import { drawBorderImage } from "./border-image";
 import { getAbsoluteValue } from "../../css/types/length-percentage";
 import { TEXT_DECORATION_LINE } from "../../css/property-descriptors/text-decoration-line";
 import { FontMetrics } from "../font-metrics";
@@ -1295,6 +1296,28 @@ export class CanvasRenderer extends Renderer {
     }
 
     if (paint.collapsedBorders?.suppressed.has(paint.container)) return;
+    if (styles.borderImage) {
+      const border = styles.borderImage;
+      const bitmap =
+        border.source.type === CSSImageType.URL
+          ? await this.loadImage(border.source.url).catch(() => {
+              throwIfAborted(this.context.signal);
+              this.context.logger.error("Error loading border image");
+              return undefined;
+            })
+          : undefined;
+      if (
+        drawBorderImage(
+          this.ctx,
+          border,
+          paint.container.bounds,
+          borders.map((edge) => edge.width),
+          this.options.scale,
+          bitmap,
+        )
+      )
+        return;
+    }
     let side = 0;
     for (const border of borders) {
       if (

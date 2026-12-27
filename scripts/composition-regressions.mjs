@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { PNG } from "pngjs";
 
+const border =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><rect width="30" height="30" fill="blue"/><path fill="red" d="M10 0H20V30H10Z"/><path fill="lime" d="M0 10H30V20H0Z"/></svg>';
+const url = "url(data:image/svg+xml;base64," + Buffer.from(border).toString("base64") + ")";
+const box = (style, content = "") =>
+  `<div style="width:120px;height:48px;${style}">${content}</div>`;
+export const compositionCases = {
+  "border-image": box(`border:10px solid black;border-image:${url} 10 fill stretch`),
+  "border-repeat": box(`border:10px solid black;border-image:${url} 10 repeat round`),
+  "border-gradient": box("border:8px solid black;border-image:linear-gradient(red,red) 1"),
+};
+
 export async function compareCase(page, bundle, markup) {
   await page.setContent(
     `<!doctype html><style>*{box-sizing:border-box}body{margin:0}#target{width:160px;height:64px;background:white;overflow:hidden;font:24px/32px Arial,sans-serif}</style><div id="target">${markup}</div>`,
@@ -76,4 +87,24 @@ export async function compareCase(page, bundle, markup) {
     native: native.counts,
     actual: actual.counts,
   };
+}
+
+export function checkComposition(check, bundle) {
+  for (const scale of [1, 2.5]) {
+    check(
+      `border images at ${scale}x`,
+      async (page) => {
+        for (const [id, markup] of Object.entries(compositionCases)) {
+          const data = await compareCase(page, bundle, markup);
+          const message = id + " " + JSON.stringify(data);
+          if (id === "border-repeat") {
+            // Some engines antialias rounded tile boundaries. Never allow
+            // a visible seam in a flat 3x3 region of the native border.
+            assert.ok(data.interiorMax <= 4 && data.largeDeltas <= 160 * scale, message);
+          } else assert.ok(data.max <= 1, message);
+        }
+      },
+      scale,
+    );
+  }
 }
