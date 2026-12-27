@@ -39,6 +39,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
   - font-variant
   - font-variant-numeric (including `tabular-nums` on supporting browsers and fonts)
   - font-weight
+- grid
 - height
 - isolation (`isolate` creates a stacking context)
 - left
@@ -58,6 +59,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - object-fit
 - object-position (keywords, percentages, pixel offsets and common computed calc() combinations)
 - opacity
+- order (flex and grid items)
 - outline (solid, double, dashed and dotted, with `auto` approximated as solid)
 - outline-offset
 - overflow
@@ -130,6 +132,8 @@ Both shapes accept pixels, percentages, zero and additive `calc()` expressions s
 **Stacking.** With `isolation: isolate`, descendants with negative `z-index` paint above the isolated element's background and stay inside its stacking context. `mix-blend-mode` remains unsupported.
 
 **2D transforms.** The renderer combines `translate`, `rotate`, `scale` and the `transform` list in that order around one `transform-origin`. Percentage offsets and sums of pixels and percentages in `calc()` use the untransformed border box. Scaling can be nonuniform or negative. Individual three-dimensional transforms are unsupported. See the [combined rendering examples](../tests/reftests/composited-css.html).
+
+**Flex and grid.** Direct in-flow items paint in CSS `order`, with document order breaking ties. A non-auto `z-index` creates a stacking context even on static items. The renderer checks how the current browser paints reordered layers at equal stack levels. List counters retain document order.
 
 ## Outlines, tables and controls
 

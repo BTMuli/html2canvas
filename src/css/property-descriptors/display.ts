@@ -36,6 +36,9 @@ export const enum DISPLAY {
 
 export type Display = number;
 
+export const isFlexOrGrid = (value: Display): boolean =>
+  (value & (DISPLAY.FLEX | DISPLAY.INLINE_FLEX | DISPLAY.GRID | DISPLAY.INLINE_GRID)) !== 0;
+
 export const display: IPropertyListDescriptor<Display> = {
   name: "display",
   initialValue: "inline-block",

@@ -5,6 +5,7 @@ import { after, before, describe, it } from "node:test";
 import { chromium, firefox, webkit } from "playwright";
 import { PNG } from "pngjs";
 import { checkTransforms } from "./transform-regressions.mjs";
+import { checkOrder } from "./order-regressions.mjs";
 import { checkCloneResources } from "./clone-regressions.mjs";
 
 const drivers = { chromium, firefox, webkit };
@@ -119,6 +120,7 @@ for (const engine of requested.length ? requested : Object.keys(drivers)) {
     }
 
     checkTransforms(check, checkPixels, engine);
+    checkOrder(check, checkPixels, engine);
     for (const fixture of reftests) {
       check(fixture, async (page) => {
         const body = await readFile(`tests/reftests/${fixture}.html`);

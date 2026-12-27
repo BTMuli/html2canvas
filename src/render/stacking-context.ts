@@ -12,7 +12,8 @@ import {
 } from "./effects";
 import { OVERFLOW } from "../css/property-descriptors/overflow";
 import { equalPath } from "./path";
-import { DISPLAY } from "../css/property-descriptors/display";
+import { FEATURES } from "../core/features";
+import { DISPLAY, isFlexOrGrid } from "../css/property-descriptors/display";
 import { OLElementContainer } from "../dom/elements/ol-element-container";
 import { LIElementContainer } from "../dom/elements/li-element-container";
 import { createCounterText } from "../css/types/functions/counter";
@@ -173,21 +174,50 @@ export class ElementPaint {
   }
 }
 
+const paintOrder = (child: ElementContainer): number => {
+  const { position, order } = child.styles;
+  if (!order || position === POSITION.ABSOLUTE || position === POSITION.FIXED) return 0;
+  const layer =
+    contains(child.flags, FLAGS.CREATES_REAL_STACKING_CONTEXT) || child.styles.isPositioned();
+  return layer && !FEATURES.SUPPORT_LAYER_ORDER ? 0 : order;
+};
+
+const paintChildren = (parent: ElementContainer): ElementContainer[] => {
+  const children = parent.elements;
+  if (
+    children.length < 2 ||
+    !isFlexOrGrid(parent.styles.display) ||
+    !children.some((child) => child.styles.order)
+  )
+    return children;
+  // Keep the parsed tree intact and make ties stable on older engines.
+  return children
+    .map((child, index) => ({ child, index, order: paintOrder(child) }))
+    .sort((a, b) => a.order - b.order || a.index - b.index)
+    .map(({ child }) => child);
+};
+
 const parseStackTree = (
   parent: ElementPaint,
   stackingContext: StackingContext,
   realStackingContext: StackingContext,
   listItems: ElementPaint[],
 ) => {
-  parent.container.elements.forEach((child) => {
+  const children = paintChildren(parent.container);
+  // CSS order affects painting only. Resolve list counters in document order.
+  const reorderedItems =
+    children === parent.container.elements ? null : new Map<ElementContainer, ElementPaint[]>();
+  children.forEach((child) => {
+    const items = reorderedItems ? [] : listItems;
+    reorderedItems?.set(child, items);
     const treatAsRealStackingContext = contains(child.flags, FLAGS.CREATES_REAL_STACKING_CONTEXT);
     const createsStackingContext = contains(child.flags, FLAGS.CREATES_STACKING_CONTEXT);
     const paintContainer = new ElementPaint(child, parent);
     if (contains(child.styles.display, DISPLAY.LIST_ITEM)) {
-      listItems.push(paintContainer);
+      items.push(paintContainer);
     }
 
-    const listOwnerItems = contains(child.flags, FLAGS.IS_LIST_OWNER) ? [] : listItems;
+    const listOwnerItems = contains(child.flags, FLAGS.IS_LIST_OWNER) ? [] : items;
 
     if (treatAsRealStackingContext || createsStackingContext) {
       const parentStack =
@@ -197,11 +227,14 @@ const parseStackTree = (
 
       const stack = new StackingContext(paintContainer);
 
-      if (child.styles.isPositioned() || child.styles.createsStackingContext()) {
-        const order = child.styles.zIndex.order;
+      if (treatAsRealStackingContext || child.styles.isPositioned()) {
+        const order =
+          child.styles.isPositioned() || isFlexOrGrid(parent.container.styles.display)
+            ? child.styles.zIndex.order
+            : 0;
         if (order !== 0) {
           const siblings = order < 0 ? parentStack.negativeZIndex : parentStack.positiveZIndex;
-          // Keep equal stack levels in DOM order, including isolated negative layers.
+          // Keep equal stack levels in paint order, including isolated negative layers.
           const index = siblings.findIndex(
             (current) => current.element.container.styles.zIndex.order > order,
           );
@@ -237,6 +270,12 @@ const parseStackTree = (
       processListItems(child, listOwnerItems);
     }
   });
+  if (reorderedItems) {
+    parent.container.elements.forEach((child) => {
+      const items = reorderedItems.get(child);
+      if (items) items.forEach((item) => listItems.push(item));
+    });
+  }
 };
 
 const processListItems = (owner: ElementContainer, elements: ElementPaint[]) => {

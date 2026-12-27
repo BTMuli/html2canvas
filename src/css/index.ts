@@ -132,6 +132,7 @@ export class CSSParsedDeclaration {
   color: Color;
   direction: ReturnType<typeof direction.parse>;
   display: ReturnType<typeof display.parse>;
+  order: number;
   float: ReturnType<typeof float.parse>;
   fontFamily: ReturnType<typeof fontFamily.parse>;
   fontSize: LengthPercentage;
@@ -244,6 +245,7 @@ export class CSSParsedDeclaration {
     );
     this.direction = parse(context, direction, declaration.direction);
     this.display = parse(context, display, declaration.display);
+    this.order = Number(declaration.order) || 0;
     this.float = parse(context, float, declaration.cssFloat);
     this.fontFamily = parse(context, fontFamily, declaration.fontFamily);
     this.fontSize = parse(context, fontSize, declaration.fontSize);

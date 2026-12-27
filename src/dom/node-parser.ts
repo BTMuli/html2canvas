@@ -12,6 +12,7 @@ import { TextareaElementContainer } from "./elements/textarea-element-container"
 import { IFrameElementContainer } from "./replaced-elements/iframe-element-container";
 import { Context } from "../core/context";
 import { materializeLineClamp, materializeTextOverflow } from "./text-overflow";
+import { isFlexOrGrid } from "../css/property-descriptors/display";
 import { OVERFLOW } from "../css/property-descriptors/overflow";
 
 const LIST_OWNERS = ["OL", "UL", "MENU"];
@@ -62,7 +63,8 @@ const parseNodeTree = (
       } else {
         const container = createContainer(context, childNode);
         if (container.styles.isSubtreeVisible()) {
-          if (createsRealStackingContext(childNode, container, root)) {
+          const indexedItem = isFlexOrGrid(parent.styles.display) && !container.styles.zIndex.auto;
+          if (indexedItem || createsRealStackingContext(childNode, container, root)) {
             container.flags |= FLAGS.CREATES_REAL_STACKING_CONTEXT;
           } else if (createsStackingContext(container.styles)) {
             container.flags |= FLAGS.CREATES_STACKING_CONTEXT;

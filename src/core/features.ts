@@ -166,7 +166,33 @@ export const loadSerializedSVG = (svg: Node): Promise<HTMLImageElement> => {
   });
 };
 
+// Equal-z-index layers follow DOM order in some engines, even inside an
+// order-modified grid. Probe only when a reordered layer is encountered.
+const testLayerOrder = (): boolean => {
+  if (typeof document === "undefined" || !document.body || !document.elementsFromPoint) return true;
+  const grid = document.createElement("div");
+  grid.style.cssText =
+    "all:initial;position:fixed;left:0;top:0;display:grid;width:2px;height:2px;opacity:0;contain:strict";
+  const first = grid.appendChild(document.createElement("div"));
+  const last = grid.appendChild(document.createElement("div"));
+  first.style.cssText = last.style.cssText =
+    "all:initial;display:block;grid-area:1/1;width:2px;height:2px;z-index:1";
+  first.style.order = "1";
+  document.body.appendChild(grid);
+  try {
+    const hits = document.elementsFromPoint(1, 1);
+    return hits.indexOf(last) < 0 || hits.indexOf(first) <= hits.indexOf(last);
+  } finally {
+    grid.remove();
+  }
+};
+
 export const FEATURES = {
+  get SUPPORT_LAYER_ORDER(): boolean {
+    const value = testLayerOrder();
+    Object.defineProperty(FEATURES, "SUPPORT_LAYER_ORDER", { value });
+    return value;
+  },
   get SUPPORT_RANGE_BOUNDS(): boolean {
     "use strict";
     const value = testRangeBounds(document);
