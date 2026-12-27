@@ -16,6 +16,18 @@ import { OVERFLOW } from "../css/property-descriptors/overflow";
 
 const LIST_OWNERS = ["OL", "UL", "MENU"];
 
+/**
+ * Children of closed details can still expose boxes even when hidden.
+ * Engines that support ::details-content expose author overrides through its
+ * computed content-visibility value.
+ */
+const isCollapsedDetails = (node: Node): boolean => {
+  if (!isElementNode(node) || !isDetailsElement(node) || node.open) return false;
+  const view = node.ownerDocument.defaultView;
+  if (!view?.CSS?.supports?.("selector(::details-content)")) return true;
+  return view.getComputedStyle(node, "::details-content").contentVisibility !== "visible";
+};
+
 const prepareText = (element: HTMLElement, styles: CSSParsedDeclaration): void => {
   if (styles.lineClamp > 0) {
     materializeLineClamp(element, styles.lineClamp);
@@ -30,8 +42,15 @@ const parseNodeTree = (
   parent: ElementContainer,
   root: ElementContainer,
 ) => {
+  const collapsed = isCollapsedDetails(node);
+  let seenSummary = false;
   for (let childNode = node.firstChild, nextNode; childNode; childNode = nextNode) {
     nextNode = childNode.nextSibling;
+    if (collapsed) {
+      if (!isElementNode(childNode)) continue;
+      if (childNode.tagName === "SUMMARY" && !seenSummary) seenSummary = true;
+      else if (childNode.tagName !== "HTML2CANVASPSEUDOELEMENT") continue;
+    }
 
     if (isTextNode(childNode) && childNode.data.trim().length > 0) {
       parent.textNodes.push(new TextContainer(context, childNode, parent.styles));
@@ -161,6 +180,8 @@ export const isTextareaElement = (node: Element): node is HTMLTextAreaElement =>
 export const isSelectElement = (node: Element): node is HTMLSelectElement =>
   node.tagName === "SELECT";
 export const isSlotElement = (node: Element): node is HTMLSlotElement => node.tagName === "SLOT";
+export const isDetailsElement = (node: Element): node is HTMLDetailsElement =>
+  node.tagName === "DETAILS";
 // https://html.spec.whatwg.org/multipage/custom-elements.html#valid-custom-element-name
 export const isCustomElement = (node: Element): node is HTMLElement =>
   node.tagName.indexOf("-") > 0;

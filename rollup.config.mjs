@@ -13,6 +13,7 @@ const banner = `/*!
  * ${pkg.title} ${pkg.version} <${pkg.homepage}>
  * Copyright (c) 2012 Niklas von Hertzen <https://hertzen.com>
  * Copyright (c) ${new Date().getFullYear()} ${pkg.author.name} <${pkg.author.url}>
+ * Portions copyright (c) 2024-present yorickshan and html2canvas-pro contributors
  * Released under ${pkg.license} License
  */`;
 

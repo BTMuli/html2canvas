@@ -89,6 +89,10 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - word-wrap
 - z-index
 
+## Collapsible content
+
+Closed `<details>` keep their first direct `<summary>` and the container's pseudo-elements. On engines exposing `::details-content`, the renderer also checks whether the page explicitly keeps the content visible.
+
 ## Text rendering
 
 For a single horizontal line, `text-overflow: ellipsis` supports both left-to-right and right-to-left text. To truncate a paragraph after two lines, use the WebKit box properties together.
