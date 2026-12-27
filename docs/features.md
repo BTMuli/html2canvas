@@ -25,7 +25,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - bottom
 - box-sizing
 - box-shadow
-- clip-path (including `-webkit-clip-path`, limited to `polygon()` and `inset()`)
+- clip-path (including `-webkit-clip-path`, see shapes below)
 - content
 - color (including modern color functions; see below)
 - display
@@ -121,12 +121,15 @@ The renderer adds an ellipsis only when more text follows the last visible line.
 
 ## Clipping and compositing
 
-**Clipping.** Both supported `clip-path` shapes clip the element, its descendants and pseudo-elements.
+**Clipping.** Supported `clip-path` shapes clip the element, its descendants and pseudo-elements.
 
 - `inset()` accepts one to four offsets and optional `round` radii. For example, `inset(10% 4px round 12px / 6px)` uses elliptical corners. An empty inset such as `inset(50%)` hides the entire subtree.
 - `polygon()` supports the `nonzero` and `evenodd` fill rules.
+- `circle()` and `ellipse()` accept lengths, percentages, `closest-side` and `farthest-side`. A percentage circle radius uses the normalized diagonal of the reference box.
+- `rect()` takes top, right, bottom and left coordinates. `xywh()` takes the origin and dimensions. Both allow rounded corners.
+- `path()` accepts SVG path data with an optional winding rule. Without SVG string support in `Path2D` or Canvas `getTransform()`, the renderer ignores the path and preserves other clips.
 
-Both shapes accept pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. Other shapes and SVG clip references are ignored.
+The basic shapes accept pixels, percentages, zero and additive `calc()` expressions such as `calc(100% - 15px)`. The reference box defaults to `border-box` and can also be `padding-box` or `content-box`. External SVG clip references are ignored.
 
 **Masks.** A single `mask-image` gradient, such as `linear-gradient(to right, transparent, black)`, uses the border box. The renderer applies its alpha once to the filtered element and its descendants together. It supports linear and radial gradients. Image URLs, multiple layers, luminance masks and custom mask sizing, positioning or repetition are unsupported.
 

@@ -19,8 +19,7 @@ import { LIElementContainer } from "../dom/elements/li-element-container";
 import { createCounterText } from "../css/types/functions/counter";
 import { POSITION } from "../css/property-descriptors/position";
 import { contentBox, paddingBox } from "./box-sizing";
-import { Vector } from "./vector";
-import { insetPath } from "./inset";
+import { clipPathToPath } from "./clip-path";
 import { Matrix, multiplyMatrices } from "../css/property-descriptors/transform";
 import { getAbsoluteValue } from "../css/types/length-percentage";
 import { CollapsedBorders, prepareCollapsedBorders } from "./collapsed-borders";
@@ -96,21 +95,20 @@ export class ElementPaint {
           : clipPath.box === "padding-box"
             ? paddingBox(container)
             : container.bounds;
-      const path =
-        "insets" in clipPath
-          ? insetPath(clipPath, box)
-          : clipPath.points.map(
-              ([x, y]) =>
-                new Vector(
-                  box.left + box.width * x.fraction + x.px,
-                  box.top + box.height * y.fraction + y.px,
-                ),
-            );
-      this.clipPath = new ClipEffect(
-        path,
-        EffectTarget.BACKGROUND_BORDERS | EffectTarget.CONTENT,
-        clipPath.fillRule,
-      );
+      const targets = EffectTarget.BACKGROUND_BORDERS | EffectTarget.CONTENT;
+      if ("type" in clipPath && clipPath.type === "path") {
+        try {
+          this.clipPath = new ClipEffect([], targets, clipPath.fillRule, new Path2D(clipPath.d), [
+            box.left,
+            box.top,
+          ]);
+        } catch {
+          // Some older engines expose Path2D without the SVG string constructor.
+        }
+      } else {
+        const path = clipPathToPath(clipPath, box);
+        if (path) this.clipPath = new ClipEffect(path, targets, clipPath.fillRule);
+      }
     }
 
     if (this.container.styles.overflowX !== OVERFLOW.VISIBLE) {

@@ -184,8 +184,15 @@ export class CanvasRenderer extends Renderer {
     }
 
     if (isClipEffect(effect)) {
-      this.path(effect.path);
-      this.ctx.clip(effect.fillRule);
+      if (effect.nativePath && effect.nativePathOffset) {
+        const matrix = this.ctx.getTransform();
+        this.ctx.translate(...effect.nativePathOffset);
+        this.ctx.clip(effect.nativePath, effect.fillRule);
+        this.ctx.setTransform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
+      } else {
+        this.path(effect.path);
+        this.ctx.clip(effect.fillRule);
+      }
     }
 
     this._activeEffects.push(effect);

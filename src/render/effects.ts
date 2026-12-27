@@ -35,6 +35,8 @@ export class ClipEffect implements IElementEffect {
     readonly path: Path[],
     readonly target: EffectTarget,
     readonly fillRule: CanvasFillRule = "nonzero",
+    readonly nativePath?: Path2D,
+    readonly nativePathOffset?: [number, number],
   ) {}
 }
 

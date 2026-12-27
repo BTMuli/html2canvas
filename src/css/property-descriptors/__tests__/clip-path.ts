@@ -42,7 +42,7 @@ describe("computed polygon clip paths", () => {
     undefined,
     "none",
     "url(#mask)",
-    "circle(50%)",
+    "circle(50% 5px)",
     "polygon()",
     "polygon(0 0, 100% 0, 50%)",
     "polygon(0 0,, 100% 0, 50% 100%)",
@@ -52,6 +52,60 @@ describe("computed polygon clip paths", () => {
   ])("ignores unsupported or invalid shapes without partial clipping: %s", (value) => {
     expect(parseClipPath(value)).toBeNull();
   });
+});
+
+describe("basic shapes and SVG paths", () => {
+  it("keeps a relative radius and calc offsets until the reference box is known", () => {
+    expect(parseClipPath("circle(25% at calc(50% + 8px) 20px) content-box")).toMatchObject({
+      type: "circle",
+      box: "content-box",
+      radius: { fraction: 0.25, px: 0 },
+      center: [
+        { fraction: 0.5, px: 8 },
+        { fraction: 0, px: 20 },
+      ],
+    });
+    expect(parseClipPath("ellipse(closest-side farthest-side at top left)")).toMatchObject({
+      type: "ellipse",
+      radii: ["closest-side", "farthest-side"],
+      center: [
+        { fraction: 0, px: 0 },
+        { fraction: 0, px: 0 },
+      ],
+    });
+  });
+  it("converts rect coordinates to inset distances and keeps xywh dimensions", () => {
+    expect(parseClipPath("rect(auto calc(75% - 4px) 38px 10%)")).toMatchObject({
+      type: "inset",
+      insets: [
+        { fraction: 0, px: 0 },
+        { fraction: 0.25, px: 4 },
+        { fraction: 1, px: -38 },
+        { fraction: 0.1, px: 0 },
+      ],
+    });
+    expect(parseClipPath("xywh(8px 0 50% 40px round 4px)")).toMatchObject({
+      type: "xywh",
+      x: { fraction: 0, px: 8 },
+      width: { fraction: 0.5, px: 0 },
+      height: { fraction: 0, px: 40 },
+    });
+  });
+  it("retains the winding rule and SVG path data", () => {
+    expect(parseClipPath('path(evenodd, "M0 0H20V20Z")')).toEqual({
+      type: "path",
+      d: "M0 0H20V20Z",
+      box: "border-box",
+      fillRule: "evenodd",
+    });
+  });
+  it.each([
+    "ellipse(10px)",
+    "circle(at)",
+    "rect(10px 20px)",
+    "xywh(0 0 10px 10px round)",
+    'path(evenodd "M0 0Z")',
+  ])("rejects incomplete shapes: %s", (value) => expect(parseClipPath(value)).toBeNull());
 });
 
 describe("computed inset clip paths", () => {

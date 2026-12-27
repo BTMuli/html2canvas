@@ -30,7 +30,7 @@ import {
   borderRightWidth,
   borderTopWidth,
 } from "./property-descriptors/border-width";
-import { parseClipPath, ClipPath } from "./property-descriptors/clip-path";
+import { parseClipPath, ClipPath, supportsPathClip } from "./property-descriptors/clip-path";
 import { parseMaskImage } from "./property-descriptors/mask-image";
 import { color } from "./property-descriptors/color";
 import { direction } from "./property-descriptors/direction";
@@ -234,9 +234,13 @@ export class CSSParsedDeclaration {
     this.borderBottomWidth = parse(context, borderBottomWidth, declaration.borderBottomWidth);
     this.borderLeftWidth = parse(context, borderLeftWidth, declaration.borderLeftWidth);
     this.boxShadow = parse(context, boxShadow, declaration.boxShadow);
-    this.clipPath = parseClipPath(
+    const clipPath = parseClipPath(
       declaration.clipPath || declaration.getPropertyValue("-webkit-clip-path"),
     );
+    this.clipPath =
+      clipPath && "type" in clipPath && clipPath.type === "path" && !supportsPathClip()
+        ? null
+        : clipPath;
     this.color = parse(context, color, declaration.color);
     this.filters = parseFilters(context, declaration.filter, this.color);
     this.backdropFilters = parseFilters(

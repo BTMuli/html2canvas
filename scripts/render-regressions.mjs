@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
 import { chromium, firefox, webkit } from "playwright";
 import { PNG } from "pngjs";
+import { checkShapesAndMasks } from "./shape-mask-regressions.mjs";
 import { checkProgress } from "./progress-regressions.mjs";
 import { checkTransforms } from "./transform-regressions.mjs";
 import { checkImages } from "./image-regressions.mjs";
@@ -121,6 +122,7 @@ for (const engine of requested.length ? requested : Object.keys(drivers)) {
       });
     }
 
+    checkShapesAndMasks(check, bundle);
     checkProgress(check, bundle);
     checkTransforms(check, checkPixels, engine);
     checkImages(check, bundle);
