@@ -15,12 +15,7 @@ import {
 } from "../bound-curves";
 import { BezierCurve, isBezierCurve } from "../bezier-curve";
 import { Vector } from "../vector";
-import {
-  CSSImageType,
-  CSSURLImage,
-  isLinearGradient,
-  isRadialGradient,
-} from "../../css/types/image";
+import { CSSImageType, CSSURLImage, isGradient } from "../../css/types/image";
 import {
   parsePathForBorder,
   parsePathForBorderDoubleInner,
@@ -49,12 +44,8 @@ import {
   isTransformEffect,
 } from "../effects";
 import { contains } from "../../core/bitwise";
-import {
-  calculateGradientDirection,
-  calculateRadius,
-  processColorStops,
-} from "../../css/types/functions/gradient";
-import { FIFTY_PERCENT, getAbsoluteValue } from "../../css/types/length-percentage";
+import { paintGradient } from "./gradient-rasterizer";
+import { getAbsoluteValue } from "../../css/types/length-percentage";
 import { TEXT_DECORATION_LINE } from "../../css/property-descriptors/text-decoration-line";
 import { FontMetrics } from "../font-metrics";
 import { DISPLAY } from "../../css/property-descriptors/display";
@@ -1103,30 +1094,19 @@ export class CanvasRenderer extends Renderer {
               );
             if (pattern) this.renderRepeat(path, pattern, x, y);
           }
-        } else if (isLinearGradient(backgroundImage)) {
+        } else if (isGradient(backgroundImage)) {
           const [path, x, y, width, height] = calculateBackgroundRendering(container, index, [
             null,
             null,
             null,
           ]);
           if (!isRenderableSize(width, height)) continue;
-          const [lineLength, x0, x1, y0, y1] = calculateGradientDirection(
-            backgroundImage.angle,
-            width,
-            height,
-          );
-
           const makeTile = (scale: number): HTMLCanvasElement => {
             const canvas = document.createElement("canvas");
             [canvas.width, canvas.height] = backgroundRasterSize(width, height, scale);
             const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
             ctx.scale(canvas.width / width, canvas.height / height);
-            const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
-            processColorStops(backgroundImage.stops, lineLength).forEach((colorStop) =>
-              gradient.addColorStop(colorStop.stop, asString(colorStop.color)),
-            );
-            ctx.fillStyle = gradient;
-            ctx.fillRect(0, 0, width, height);
+            paintGradient(ctx, backgroundImage, { left: 0, top: 0, width, height });
             return canvas;
           };
           const canScale =
@@ -1137,53 +1117,6 @@ export class CanvasRenderer extends Renderer {
             this.createScaledPattern(tile, tile.width, tile.height, width, height) ||
             this.ctx.createPattern(canScale ? makeTile(1) : tile, "repeat");
           if (pattern) this.renderRepeat(path, pattern, x, y);
-        } else if (isRadialGradient(backgroundImage)) {
-          const [path, left, top, width, height] = calculateBackgroundRendering(container, index, [
-            null,
-            null,
-            null,
-          ]);
-          if (!isRenderableSize(width, height)) continue;
-          const position =
-            backgroundImage.position.length === 0 ? [FIFTY_PERCENT] : backgroundImage.position;
-          const x = getAbsoluteValue(position[0], width);
-          const y = getAbsoluteValue(position[position.length - 1], height);
-
-          const [rx, ry] = calculateRadius(backgroundImage, x, y, width, height);
-          if (rx > 0 && ry > 0) {
-            const radialGradient = this.ctx.createRadialGradient(
-              left + x,
-              top + y,
-              0,
-              left + x,
-              top + y,
-              rx,
-            );
-
-            processColorStops(backgroundImage.stops, rx * 2).forEach((colorStop) =>
-              radialGradient.addColorStop(colorStop.stop, asString(colorStop.color)),
-            );
-
-            this.path(path);
-            this.ctx.fillStyle = radialGradient;
-            if (rx !== ry) {
-              // transforms for elliptical radial gradient
-              const midX = container.bounds.left + 0.5 * container.bounds.width;
-              const midY = container.bounds.top + 0.5 * container.bounds.height;
-              const f = ry / rx;
-              const invF = 1 / f;
-
-              this.ctx.save();
-              this.ctx.translate(midX, midY);
-              this.ctx.transform(1, 0, 0, f, 0, 0);
-              this.ctx.translate(-midX, -midY);
-
-              this.ctx.fillRect(left, invF * (top - midY) + midY, width, height * invF);
-              this.ctx.restore();
-            } else {
-              this.ctx.fill();
-            }
-          }
         }
       }
     } finally {

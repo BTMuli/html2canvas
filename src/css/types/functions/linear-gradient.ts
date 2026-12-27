@@ -7,7 +7,7 @@ import {
   GradientCorner,
   UnprocessedGradientColorStop,
 } from "../image";
-import { parseColorStop } from "./gradient";
+import { appendColorStop } from "./gradient";
 import { Context } from "../../../core/context";
 
 export const linearGradient = (context: Context, tokens: CSSValue[]): CSSLinearGradientImage => {
@@ -25,8 +25,7 @@ export const linearGradient = (context: Context, tokens: CSSValue[]): CSSLinearG
         return;
       }
     }
-    const colorStop = parseColorStop(context, arg);
-    stops.push(colorStop);
+    appendColorStop(context, stops, arg);
   });
 
   return { angle, stops, type: CSSImageType.LINEAR_GRADIENT };

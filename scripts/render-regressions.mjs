@@ -5,6 +5,7 @@ import { after, before, describe, it } from "node:test";
 import { chromium, firefox, webkit } from "playwright";
 import { PNG } from "pngjs";
 import { checkShapesAndMasks } from "./shape-mask-regressions.mjs";
+import { checkGradients } from "./gradient-regressions.mjs";
 import { checkProgress } from "./progress-regressions.mjs";
 import { checkTransforms } from "./transform-regressions.mjs";
 import { checkImages } from "./image-regressions.mjs";
@@ -122,6 +123,7 @@ for (const engine of requested.length ? requested : Object.keys(drivers)) {
       });
     }
 
+    checkGradients(check, bundle);
     checkShapesAndMasks(check, bundle);
     checkProgress(check, bundle);
     checkTransforms(check, checkPixels, engine);

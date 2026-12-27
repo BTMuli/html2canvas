@@ -13,6 +13,8 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
     - url()
     - linear-gradient()
     - radial-gradient()
+    - conic-gradient()
+    - repeating-linear-gradient(), repeating-radial-gradient(), repeating-conic-gradient()
   - background-origin
   - background-position
   - background-size
@@ -135,6 +137,8 @@ The basic shapes accept pixels, percentages, zero and additive `calc()` expressi
 
 **Stacking.** With `isolation: isolate`, descendants with negative `z-index` paint above the isolated element's background and stay inside its stacking context. `mix-blend-mode` remains unsupported.
 
+**Gradients.** Repeating gradients use the distance between their first and last color stops. Very dense repeats that would require more than 16,384 stops use the last color, as do conic gradients without Canvas `createConicGradient()`.
+
 **2D transforms.** The renderer combines `translate`, `rotate`, `scale` and the `transform` list in that order around one `transform-origin`. Percentage offsets and sums of pixels and percentages in `calc()` use the untransformed border box. Scaling can be nonuniform or negative. Individual three-dimensional transforms are unsupported. See the [combined rendering examples](../tests/reftests/composited-css.html).
 
 **Bitmap interpolation.** Where the browser exposes `pixelated` or `crisp-edges` in computed styles, the renderer disables smoothing for that element. Explicit `smooth` enables it. For `auto`, [imageSmoothing and imageSmoothingQuality](configuration.md) control the Canvas defaults. These settings also apply to bitmap backgrounds, repeated patterns and same-origin iframe content. The browser determines the quality of interpolation.
@@ -167,6 +171,5 @@ Examples of unsupported CSS properties and functions:
 - SVG filter references via `url()` in CSS filter lists
 - [font-variant-ligatures](https://github.com/niklasvh/html2canvas/pull/1085)
 - [mix-blend-mode](https://github.com/niklasvh/html2canvas/issues/580)
-- [repeating-linear-gradient()](https://github.com/niklasvh/html2canvas/issues/1162)
 - [writing-mode](https://github.com/niklasvh/html2canvas/issues/1258)
 - [zoom](https://github.com/niklasvh/html2canvas/issues/732)

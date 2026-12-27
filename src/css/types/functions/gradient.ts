@@ -1,4 +1,6 @@
 import { CSSValue } from "../../syntax/parser";
+import { FLAG_INTEGER, TokenType } from "../../syntax/tokenizer";
+import { angle, isAngle } from "../angle";
 import {
   CSSRadialExtent,
   CSSRadialGradientImage,
@@ -19,15 +21,42 @@ import { Context } from "../../../core/context";
 export const parseColorStop = (
   context: Context,
   args: CSSValue[],
+  conic = false,
 ): UnprocessedGradientColorStop => {
   const color = colorType.parse(context, args[0]);
   const stop = args[1];
-  return stop && isLengthPercentage(stop) ? { color, stop } : { color, stop: null };
+  if (conic && stop && isAngle(stop)) {
+    return {
+      color,
+      stop: {
+        type: TokenType.PERCENTAGE_TOKEN,
+        number: (angle.parse(context, stop) / (Math.PI * 2)) * 100,
+        flags: FLAG_INTEGER,
+      },
+    };
+  }
+  if (stop && isLengthPercentage(stop)) return { color, stop };
+  return { color, stop: null };
+};
+
+export const appendColorStop = (
+  context: Context,
+  stops: UnprocessedGradientColorStop[],
+  args: CSSValue[],
+  conic = false,
+): void => {
+  const entry = parseColorStop(context, args, conic);
+  stops.push(entry);
+  const secondStop = args[2];
+  if (secondStop && (isLengthPercentage(secondStop) || (conic && isAngle(secondStop)))) {
+    stops.push({ ...entry, stop: parseColorStop(context, [args[0], secondStop], conic).stop });
+  }
 };
 
 export const processColorStops = (
   stops: UnprocessedGradientColorStop[],
   lineLength: number,
+  preserveRange = false,
 ): GradientColorStop[] => {
   const first = stops[0];
   const last = stops[stops.length - 1];
@@ -40,7 +69,7 @@ export const processColorStops = (
   }
 
   const processStops: (number | null)[] = [];
-  let previous = 0;
+  let previous = preserveRange ? -Infinity : 0;
   for (let i = 0; i < stops.length; i++) {
     const stop = stops[i].stop;
     if (stop !== null) {
@@ -50,7 +79,7 @@ export const processColorStops = (
       } else {
         processStops.push(previous);
       }
-      previous = absoluteValue;
+      previous = Math.max(previous, absoluteValue);
     } else {
       processStops.push(null);
     }
@@ -68,14 +97,15 @@ export const processColorStops = (
       const beforeGap = processStops[gapBegin - 1] as number;
       const gapValue = (stop - beforeGap) / (gapLength + 1);
       for (let g = 1; g <= gapLength; g++) {
-        processStops[gapBegin + g - 1] = gapValue * g;
+        processStops[gapBegin + g - 1] = beforeGap + gapValue * g;
       }
       gapBegin = null;
     }
   }
 
   return stops.map(({ color }, i) => {
-    return { color, stop: Math.max(Math.min(1, (processStops[i] as number) / lineLength), 0) };
+    const position = (processStops[i] as number) / lineLength;
+    return { color, stop: preserveRange ? position : Math.max(Math.min(1, position), 0) };
   });
 };
 

@@ -7,7 +7,7 @@ import {
   CSSRadialSize,
   UnprocessedGradientColorStop,
 } from "../image";
-import { parseColorStop } from "./gradient";
+import { appendColorStop } from "./gradient";
 import {
   FIFTY_PERCENT,
   HUNDRED_PERCENT,
@@ -27,13 +27,29 @@ export const COVER = "cover";
 export const CONTAIN = "contain";
 
 export const radialGradient = (context: Context, tokens: CSSValue[]): CSSRadialGradientImage => {
-  let shape: CSSRadialShape = CSSRadialShape.CIRCLE;
+  let shape: CSSRadialShape = CSSRadialShape.ELLIPSE;
   let size: CSSRadialSize = CSSRadialExtent.FARTHEST_CORNER;
   const stops: UnprocessedGradientColorStop[] = [];
   const position: LengthPercentage[] = [];
   parseFunctionArgs(tokens).forEach((arg, i) => {
     let isColorStop = true;
-    if (i === 0) {
+    const first = arg[0];
+    if (
+      i === 0 &&
+      (isLengthPercentage(first) ||
+        (isIdentToken(first) &&
+          [
+            CIRCLE,
+            ELLIPSE,
+            "at",
+            CLOSEST_SIDE,
+            CLOSEST_CORNER,
+            FARTHEST_SIDE,
+            FARTHEST_CORNER,
+            CONTAIN,
+            COVER,
+          ].indexOf(first.value) !== -1))
+    ) {
       let isAtPosition = false;
       isColorStop = arg.reduce((acc, token) => {
         if (isAtPosition) {
@@ -92,10 +108,10 @@ export const radialGradient = (context: Context, tokens: CSSValue[]): CSSRadialG
     }
 
     if (isColorStop) {
-      const colorStop = parseColorStop(context, arg);
-      stops.push(colorStop);
+      appendColorStop(context, stops, arg);
     }
   });
 
+  if (Array.isArray(size) && size.length === 1) shape = CSSRadialShape.CIRCLE;
   return { size, shape, stops, position, type: CSSImageType.RADIAL_GRADIENT };
 };
