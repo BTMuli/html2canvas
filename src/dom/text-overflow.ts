@@ -59,7 +59,12 @@ const collectBoundaries = (
 };
 
 const measureEllipsis = (element: HTMLElement, style: CSSStyleDeclaration): number => {
-  const ctx = element.ownerDocument.createElement("canvas").getContext("2d");
+  const canvas = element.ownerDocument.createElement("canvas");
+  // Detached canvases otherwise use the browser locale for fallback glyphs,
+  // which can give the ellipsis a different advance than the cloned text.
+  const language = element.closest?.("[lang]")?.getAttribute("lang");
+  if (language) canvas.lang = language;
+  const ctx = canvas.getContext("2d");
   if (!ctx) return 0;
   ctx.font =
     style.font ||
@@ -129,6 +134,11 @@ export const materializeTextOverflow = (element: HTMLElement): void => {
   // A prefix's measured bounding box increases as inline units are included.
   let low = 0;
   let high = boundaries.length;
+  // WebKit clamps partial range rectangles at the native ellipsis. Measure
+  // the original runs without that marker before inserting our own.
+  element.style.setProperty("text-overflow", "clip", "important");
+  // Centered buttons must retain the original overflowing line's start edge.
+  element.style.setProperty("text-align", rtl ? "right" : "left", "important");
   range.setStart(element, 0);
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
@@ -146,10 +156,6 @@ export const materializeTextOverflow = (element: HTMLElement): void => {
   // Freeze the used CSS width rather than force a new layout on the live document.
   const usedWidth = style.width;
   if (usedWidth && usedWidth !== "auto") element.style.setProperty("width", usedWidth, "important");
-  element.style.setProperty("text-overflow", "clip", "important");
-  // The overflowing line was anchored at inline start; shortening it must not
-  // re-center default button text or move it to the opposite edge.
-  element.style.setProperty("text-align", rtl ? "right" : "left", "important");
 
   truncate(element, range, boundaries[low - 1]);
 };
@@ -162,7 +168,10 @@ const truncate = (
   range.setStart(end.node, end.offset);
   range.setEnd(element, element.childNodes.length);
   range.deleteContents();
-  element.appendChild(element.ownerDocument.createTextNode("…"));
+  // Keep the final grapheme and ellipsis in one shaped run when possible.
+  const last = element.lastChild;
+  if (last?.nodeType === Node.TEXT_NODE) (last as Text).appendData("…");
+  else element.appendChild(element.ownerDocument.createTextNode("…"));
 };
 
 // Inline elements and native clamp ellipses can produce overlapping rects.
