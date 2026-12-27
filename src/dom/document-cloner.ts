@@ -24,6 +24,7 @@ import { CSSParsedCounterDeclaration, CSSParsedPseudoDeclaration } from "../css/
 import { getQuote } from "../css/property-descriptors/quotes";
 import { Context } from "../core/context";
 import { DebuggerType, isDebugging } from "../core/debugger";
+import { copySVGStyles } from "./svg-styles";
 
 export interface CloneOptions {
   ignoreElements?: (element: Element) => boolean;
@@ -47,6 +48,7 @@ export type CloneConfigurations = CloneOptions & {
 const IGNORE_ATTRIBUTE = "data-html2canvas-ignore";
 
 export class DocumentCloner {
+  private readonly svgUseTargets = new Set<Element>();
   private readonly scrolledElements: [Element, number, number][];
   private readonly referenceElement: HTMLElement;
   clonedReferenceElement?: HTMLElement;
@@ -67,10 +69,22 @@ export class DocumentCloner {
       throw new Error("Cloned element does not have an owner document");
     }
 
+    // A referenced symbol may precede its first use, even in a separate sprite.
+    this.collectSVGUses(element.ownerDocument);
     this.documentElement = this.cloneNode(
       element.ownerDocument.documentElement,
       false,
     ) as HTMLElement;
+  }
+
+  private collectSVGUses(root: Document | ShadowRoot): void {
+    const uses = root.querySelectorAll("use");
+    for (let i = 0; i < uses.length; i++) {
+      const href = uses[i].getAttribute("href") ?? uses[i].getAttribute("xlink:href");
+      if (!href || href[0] !== "#") continue;
+      const target = root.getElementById(href.slice(1));
+      if (target) this.svgUseTargets.add(target);
+    }
   }
 
   async toIFrame(ownerDocument: Document, windowSize: Bounds): Promise<HTMLIFrameElement> {
@@ -337,6 +351,10 @@ export class DocumentCloner {
     const window = node.ownerDocument.defaultView;
 
     if (window && isElementNode(node) && (isHTMLElementNode(node) || isSVGElementNode(node))) {
+      if (node.shadowRoot) this.collectSVGUses(node.shadowRoot);
+      if (node.parentElement && this.svgUseTargets.has(node.parentElement)) {
+        this.svgUseTargets.add(node);
+      }
       const clone = this.createElementClone(node);
       clone.style.transitionProperty = "none";
 
@@ -373,11 +391,14 @@ export class DocumentCloner {
 
       this.counters.pop(counters);
 
-      if (
-        (style && (this.options.copyStyles || isSVGElementNode(node)) && !isIFrameElement(node)) ||
-        copyStyles
-      ) {
+      if ((this.options.copyStyles && !isIFrameElement(node)) || copyStyles) {
         copyCSSStyles(style, clone);
+      } else if (isSVGElementNode(node) && isSVGElementNode(clone)) {
+        const parent =
+          node.parentElement && this.svgUseTargets.has(node)
+            ? window.getComputedStyle(node.parentElement)
+            : undefined;
+        copySVGStyles(style, clone, parent);
       }
 
       if (node.scrollTop !== 0 || node.scrollLeft !== 0) {

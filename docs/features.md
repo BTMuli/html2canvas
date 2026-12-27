@@ -89,7 +89,9 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - word-wrap
 - z-index
 
-## Collapsible content
+## Inline SVG and collapsible content
+
+Inline SVG images can use symbols from a sibling SVG in the same document. The default renderer copies referenced definitions, including nested `<use>`, gradients, filters and clip paths, into the serialized image. It preserves instance colors and measures the viewport without replacing percentage dimensions on the mounted clone. External sprite files are outside this support.
 
 Closed `<details>` keep their first direct `<summary>` and the container's pseudo-elements. On engines exposing `::details-content`, the renderer also checks whether the page explicitly keeps the content visible.
 
