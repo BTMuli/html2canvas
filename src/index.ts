@@ -95,6 +95,7 @@ const renderElement = async (
     inlineImages: foreignObjectRendering,
     copyStyles: foreignObjectRendering,
     removeContainer: opts.removeContainer ?? true,
+    imageTimeout: resourceOptions.imageTimeout,
   };
 
   context.logger.debug(

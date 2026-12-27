@@ -95,26 +95,33 @@ export class Cache {
 
     this.context.logger.debug(`Added image ${key.substring(0, 256)}`);
 
-    return await new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      //ios safari 10.3 taints canvas with data urls unless crossOrigin is set to anonymous
-      if (isInlineBase64Image(src) || useCORS) {
-        img.crossOrigin = "anonymous";
-      }
-      img.src = src;
-      if (img.complete === true) {
-        // Inline XML images may fail to parse, throwing an Error later on
-        setTimeout(() => resolve(img), 500);
-      }
-      if (this._options.imageTimeout > 0) {
-        setTimeout(
-          () => reject(`Timed out (${this._options.imageTimeout}ms) loading image`),
-          this._options.imageTimeout,
-        );
-      }
-    });
+    const img = new Image();
+    let fallback: ReturnType<typeof setTimeout> | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await new Promise<HTMLImageElement>((resolve, reject) => {
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        // iOS Safari 10.3 taints canvas with data URLs unless crossOrigin is anonymous.
+        if (isInlineBase64Image(src) || useCORS) img.crossOrigin = "anonymous";
+        img.src = src;
+        if (img.complete === true) {
+          // Inline XML images may still report a parse error after completion.
+          fallback = setTimeout(() => resolve(img), 500);
+        }
+        const { imageTimeout } = this._options;
+        if (imageTimeout > 0) {
+          timeout = setTimeout(
+            () => reject(`Timed out (${imageTimeout}ms) loading image`),
+            imageTimeout,
+          );
+        }
+      });
+    } finally {
+      img.onload = img.onerror = null;
+      if (fallback !== undefined) clearTimeout(fallback);
+      if (timeout !== undefined) clearTimeout(timeout);
+    }
   }
 
   private has(key: string): boolean {

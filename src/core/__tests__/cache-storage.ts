@@ -58,7 +58,8 @@ const sleep = async (timeout: number) =>
 class ImageMock {
   src?: string;
   crossOrigin?: string;
-  onload?: () => void;
+  onload?: (() => void) | null;
+  onerror?: (() => void) | null;
   constructor() {
     images.push(this);
   }
@@ -262,13 +263,32 @@ describe("cache-storage", () => {
     deepStrictEqual(response.src, "http://example.com/test.jpg");
   });
 
-  it("image should respect imageTimeout", async () => {
-    const { cache } = createMockContext("http://example.com", { imageTimeout: 10 });
-    cache.addImage("http://example.com/test.jpg");
-
-    try {
-      await cache.match("http://example.com/test.jpg");
-      fail("Expected result to timeout");
-    } catch (e) {}
-  });
+  it.each(["load", "error", "timeout"])(
+    "releases image timers and handlers after %s",
+    async (event) => {
+      jest.useFakeTimers();
+      try {
+        const { cache } = createMockContext("http://example.com", { imageTimeout: 10 });
+        const url = "http://example.com/test.jpg";
+        await cache.addImage(url);
+        const image = images[0];
+        const result = cache.match(url);
+        if (event === "load") {
+          image.onload?.();
+          await expect(result).resolves.toBe(image);
+        } else if (event === "error") {
+          image.onerror?.();
+          await expect(result).rejects.toBeUndefined();
+        } else {
+          jest.advanceTimersByTime(10);
+          await expect(result).rejects.toBe("Timed out (10ms) loading image");
+        }
+        expect(image.onload).toBeNull();
+        expect(image.onerror).toBeNull();
+        expect(jest.getTimerCount()).toBe(0);
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
 });

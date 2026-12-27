@@ -25,6 +25,7 @@ import { getQuote } from "../css/property-descriptors/quotes";
 import { Context } from "../core/context";
 import { DebuggerType, isDebugging } from "../core/debugger";
 import { copySVGStyles } from "./svg-styles";
+import { cloneResourcesReady, waitForFontsReady } from "./clone-resources";
 
 export interface CloneOptions {
   ignoreElements?: (element: Element) => boolean;
@@ -43,6 +44,7 @@ export type CloneConfigurations = CloneOptions & {
   inlineImages: boolean;
   copyStyles: boolean;
   removeContainer?: boolean;
+  imageTimeout?: number;
 };
 
 const IGNORE_ATTRIBUTE = "data-html2canvas-ignore";
@@ -89,7 +91,7 @@ export class DocumentCloner {
 
   async toIFrame(ownerDocument: Document, windowSize: Bounds): Promise<HTMLIFrameElement> {
     const iframe = createIFrameContainer(ownerDocument, windowSize);
-    let loader: ReturnType<typeof iframeLoader> | undefined;
+    let usesBootstrap = false;
     try {
       const cloneWindow = iframe.contentWindow;
       if (!cloneWindow) throw new Error("Unable to find iframe window");
@@ -101,7 +103,6 @@ export class DocumentCloner {
           ? "<!DOCTYPE html><html data-html2canvas-bootstrap><head></head><body></body></html>"
           : "<html data-html2canvas-bootstrap><head></head><body></body></html>";
 
-      loader = iframeLoader(iframe);
       try {
         documentClone.open();
         // Only constant markup is passed to the parser. This preserves the original parsing mode.
@@ -110,12 +111,10 @@ export class DocumentCloner {
         if ((error as Error)?.name !== "TypeError") throw error;
         // A Trusted Types policy can prohibit the parser sink. Navigate to a same-origin Blob
         // containing the constant skeleton instead, without creating a permissive TT policy.
-        loader.cancel();
-        loader = undefined;
+        usesBootstrap = true;
         documentClone = await bootstrapCloneDocument(iframe, skeleton);
       }
       setClonedBase(this.documentElement, ownerDocument.baseURI);
-      const stylesReady = loader ? Promise.resolve() : waitForClonedStyles(this.documentElement);
       const originalDoctype = ownerDocument.doctype;
       if (documentClone.doctype) documentClone.removeChild(documentClone.doctype);
       if (originalDoctype)
@@ -128,15 +127,35 @@ export class DocumentCloner {
         documentClone.documentElement,
       );
       restoreOwnerScroll(this.referenceElement.ownerDocument, scrollX, scrollY);
-      if (loader) {
-        documentClone.close();
-        await loader.promise;
-      } else {
-        await stylesReady;
-      }
+      if (!usesBootstrap) documentClone.close();
+
+      // Register listeners in the same task as adoption, before load/error can
+      // fire. The Trusted Types skeleton has already loaded at this point.
+      const resourcesReady = await cloneResourcesReady(documentClone, {
+        logger: this.context.logger,
+        imageTimeout: this.options.imageTimeout,
+      });
+      // Force layout so newly adopted font faces participate in fonts.ready.
+      documentClone.documentElement.getBoundingClientRect();
+      const fontsReady = await waitForFontsReady(documentClone, undefined, this.context.logger);
+      // A stalled resource can also block window.load. Don't spend a second
+      // timeout waiting for the same request once its grace period expired.
+      if (!usesBootstrap && resourcesReady && fontsReady) await waitForFrameLoad(documentClone);
 
       this.scrolledElements.forEach(restoreNodeScroll);
       cloneWindow.scrollTo(windowSize.left, windowSize.top);
+      const referenceElement = this.clonedReferenceElement;
+      if (typeof referenceElement === "undefined") {
+        throw new Error(
+          `Error finding the ${this.referenceElement.nodeName} in the cloned document`,
+        );
+      }
+      if (typeof this.options.onclone === "function") {
+        await this.options.onclone(documentClone, referenceElement);
+        // Scroll anchoring can move the viewport after a layout-changing
+        // callback. Keep explicit element scroll changes made by onclone.
+        cloneWindow.scrollTo(windowSize.left, windowSize.top);
+      }
       if (
         /(iPad|iPhone|iPod)/g.test(navigator.userAgent) &&
         (cloneWindow.scrollY !== windowSize.top || cloneWindow.scrollX !== windowSize.left)
@@ -149,19 +168,8 @@ export class DocumentCloner {
           0,
         );
       }
-      const referenceElement = this.clonedReferenceElement;
-      if (typeof referenceElement === "undefined") {
-        throw new Error(
-          `Error finding the ${this.referenceElement.nodeName} in the cloned document`,
-        );
-      }
-      if (documentClone.fonts && documentClone.fonts.ready) await documentClone.fonts.ready;
-      if (/(AppleWebKit)/g.test(navigator.userAgent)) await imagesReady(documentClone);
-      if (typeof this.options.onclone === "function")
-        await this.options.onclone(documentClone, referenceElement);
       return iframe;
     } catch (error) {
-      loader?.cancel();
       if (this.options.removeContainer ?? true) DocumentCloner.destroy(iframe);
       throw error;
     }
@@ -600,28 +608,6 @@ const bootstrapCloneDocument = (iframe: HTMLIFrameElement, skeleton: string): Pr
   });
 };
 
-const waitForClonedStyles = (root: HTMLElement): Promise<unknown[]> =>
-  Promise.all(
-    Array.from(root.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]')).map(
-      (link) =>
-        new Promise<void>((resolve) => {
-          if (link.disabled || !link.href || link.sheet) {
-            resolve();
-            return;
-          }
-          const done = () => {
-            clearTimeout(timeout);
-            link.removeEventListener("load", done);
-            link.removeEventListener("error", done);
-            resolve();
-          };
-          const timeout = setTimeout(done, 15000);
-          link.addEventListener("load", done);
-          link.addEventListener("error", done);
-        }),
-    ),
-  );
-
 export const setClonedBase = (root: HTMLElement, baseURI: string): void => {
   const head = root.querySelector("head");
   if (!head) return;
@@ -635,60 +621,25 @@ export const setClonedBase = (root: HTMLElement, baseURI: string): void => {
   }
 };
 
-const imageReady = (img: HTMLImageElement): Promise<Event | void | string> => {
-  return new Promise((resolve) => {
-    if (img.complete) {
-      resolve();
-      return;
-    }
-    if (!img.src) {
-      resolve();
-      return;
-    }
-    img.onload = resolve;
-    img.onerror = resolve;
-  });
-};
-
-const imagesReady = (document: HTMLDocument): Promise<unknown[]> => {
-  return Promise.all([].slice.call(document.images, 0).map(imageReady));
-};
-
-const iframeLoader = (iframe: HTMLIFrameElement) => {
-  const cloneWindow = iframe.contentWindow;
-  let interval: ReturnType<typeof setInterval> | undefined;
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  const cancel = () => {
-    iframe.onload = null;
-    if (cloneWindow) cloneWindow.onload = null;
-    if (interval !== undefined) clearInterval(interval);
-    if (timeout !== undefined) clearTimeout(timeout);
-  };
-  const promise = new Promise<HTMLIFrameElement>((resolve, reject) => {
-    if (!cloneWindow) {
-      reject(new Error("No window assigned for iframe"));
-      return;
-    }
-    const documentClone = cloneWindow.document;
-    timeout = setTimeout(() => {
-      cancel();
+const waitForFrameLoad = (doc: Document): Promise<void> => {
+  if (doc.readyState === "complete") return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      doc.removeEventListener("readystatechange", check);
+      clearTimeout(timeout);
+    };
+    const check = () => {
+      if (doc.readyState === "complete") {
+        cleanup();
+        resolve();
+      }
+    };
+    const timeout = setTimeout(() => {
+      cleanup();
       reject(new Error("Timed out waiting for the cloned iframe"));
     }, 30000);
-    cloneWindow.onload = iframe.onload = () => {
-      cloneWindow.onload = iframe.onload = null;
-      interval = setInterval(() => {
-        if (
-          documentClone.body &&
-          documentClone.body.childNodes.length > 0 &&
-          documentClone.readyState === "complete"
-        ) {
-          cancel();
-          resolve(iframe);
-        }
-      }, 50);
-    };
+    doc.addEventListener("readystatechange", check);
   });
-  return { promise, cancel };
 };
 
 const ignoredStyleProperties = [

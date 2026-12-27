@@ -28,6 +28,12 @@
 
 Use the `data-html2canvas-ignore` attribute to exclude an element and its descendants from the cloned rendering tree.
 
+## Clone timing
+
+Before calling `onclone`, the renderer waits for cloned stylesheets, images and fonts, then restores scroll positions. Stylesheets and fonts each have a 15-second grace period. The image wait follows `imageTimeout`, including `0` for an unlimited wait. Failed or timed-out resources can leave images missing or text rendered with fallback fonts.
+
+After the callback settles, the renderer reapplies the requested window offset and preserves changes to individual scroll containers. It reads the capture width and height at that point. If the callback adds new resources, await them inside the callback before measuring the final layout.
+
 ## Capturing an outer outline
 
 When you capture an element other than the document root or body, the default capture area follows its border box. An outer outline can extend beyond it. Capture a wrapper with enough padding or expand the capture area using `x`, `y`, `width` and `height`. Increasing `scale` only changes pixel density.
