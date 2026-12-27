@@ -67,7 +67,16 @@ pnpm run build
 
 The build produces UMD, ESM, minified UMD and TypeScript declarations in `dist/`. The browser test runner and fixture list are generated in `build/`.
 
-Browser rendering tests run separately using Karma after the build. For a locally installed Chromium browser, select the Chrome Headless launcher with `TARGET_BROWSER=Chrome_Stable` and set `CHROME_BIN` to the browser executable if needed, then run `pnpm run karma`. The tests start local fixture servers on ports 8000 and 8081.
+After building, run the same browser checks as CI with Playwright:
+
+```sh
+pnpm exec playwright install chromium firefox webkit
+pnpm run test:browser
+```
+
+Use `pnpm run test:browser chromium` to select one engine. The suite runs selected reftest assertions, compares solid-color fixtures against native screenshots from that engine, and checks clone lifecycle behavior. Failed native comparisons save both images in `tmp/snapshot-diffs/`. Set `BUNDLE` to compare a different UMD build or `CHROMIUM_PATH` to run a local Chromium-based browser.
+
+The full Karma suite runs separately. For a locally installed Chromium browser, select the Chrome Headless launcher with `TARGET_BROWSER=Chrome_Stable` and set `CHROME_BIN` to the browser executable if needed, then run `pnpm run karma`. The tests start local fixture servers on ports 8000 and 8081.
 
 `pnpm run prettier` formats supported source and configuration files; `pnpm run lint:fix` fixes lint violations where possible. The repository uses Husky and lint-staged for pre-commit checks. Generated files, lockfiles, test fixtures and the changelog are excluded from automatic formatting where appropriate.
 

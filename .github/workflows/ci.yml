@@ -36,6 +36,12 @@ jobs:
         run: pnpm run build
       - name: Check package entry
         run: node -e "require('node:assert/strict').equal(typeof require('.'), 'function')"
+      - name: Share tested browser bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-bundle
+          path: dist/html2canvas.js
+          if-no-files-found: error
       - name: Pack
         run: pnpm pack --pack-destination artifacts
       - name: Upload package
@@ -44,3 +50,34 @@ jobs:
           name: npm-package
           path: artifacts/*.tgz
           if-no-files-found: error
+
+  browser:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.30.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: browser-bundle
+          path: dist
+      - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
+      - run: pnpm run test:browser ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pixel-diffs-${{ matrix.engine }}
+          path: tmp/snapshot-diffs/
+          if-no-files-found: ignore
