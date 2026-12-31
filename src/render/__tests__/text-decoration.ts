@@ -63,7 +63,7 @@ const setup = (overrides: Partial<CSSParsedDeclaration> = {}) => {
   const renderer = Object.assign(Object.create(CanvasRenderer.prototype), {
     ctx,
     options: { scale: 2 },
-    fontMetrics: { getMetrics: () => ({ baseline: 18, middle: 10 }) },
+    fontMetrics: { getMetrics: () => ({ baseline: 17, middle: 10 }) },
   }) as CanvasRenderer;
   const styles = {
     fontSize: length("20px"),
@@ -98,6 +98,7 @@ describe("canvas text decorations", () => {
   it("honors thickness and offset and joins adjacent fragments without joining wrapped lines", async () => {
     const { ctx, renderer, styles, text } = setup();
     await renderer.renderTextNode(text, styles);
+    expect(ctx.fillText).toHaveBeenCalledWith("hello", 10, 37);
     expect(ctx.fillRect.mock.calls).toEqual([
       [10, 41, 65, 3],
       [10, 71, 25, 3],
@@ -110,7 +111,7 @@ describe("canvas text decorations", () => {
       textUnderlineOffset: length("-2px"),
     });
     await renderer.renderTextNode(text, styles);
-    expect(ctx.fillRect).toHaveBeenCalledWith(10, 41, 65, 3);
+    expect(ctx.fillRect).toHaveBeenCalledWith(10, 40, 65, 3);
   });
 
   it("scales auto thickness with the font and retains transparent decoration color", async () => {

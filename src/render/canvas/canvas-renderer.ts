@@ -440,7 +440,11 @@ export class CanvasRenderer extends Renderer {
     this.ctx.direction = styles.direction === DIRECTION.RTL ? "rtl" : "ltr";
     this.ctx.textAlign = "left";
     this.ctx.textBaseline = "alphabetic";
-    const { baseline, middle } = this.fontMetrics.getMetrics(font);
+    const { baseline, middle } = this.fontMetrics.getMetrics(
+      font,
+      text.text,
+      text.textBounds[0]?.bounds.height,
+    );
     const paintOrder = mask ? [PAINT_ORDER_LAYER.FILL] : styles.paintOrder;
 
     text.textBounds.forEach((text) => {
@@ -555,9 +559,7 @@ export class CanvasRenderer extends Renderer {
         let top: number;
         switch (line) {
           case TEXT_DECORATION_LINE.UNDERLINE:
-            // FontMetrics includes a one-pixel baseline marker. Under-positioned
-            // lines instead start below the font's descent box.
-            top = bounds.top + baseline + (styles.textUnderlinePosition ? descent : -1) + offset;
+            top = bounds.top + baseline + (styles.textUnderlinePosition ? descent : 0) + offset;
             break;
           case TEXT_DECORATION_LINE.OVERLINE:
             top = bounds.top - thickness;

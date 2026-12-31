@@ -15,7 +15,7 @@ export class FontMetrics {
     this._document = document;
   }
 
-  private parseMetrics(font: string): FontMetric {
+  private parseMetrics(font: string, sample: string, height?: number): FontMetric {
     const container = this._document.createElement("div");
     const img = this._document.createElement("img");
     const span = this._document.createElement("span");
@@ -39,6 +39,7 @@ export class FontMetrics {
     img.style.verticalAlign = "baseline";
     img.style.display = "inline";
 
+    span.style.display = "inline";
     span.style.font = font;
     span.style.margin = "0";
     span.style.padding = "0";
@@ -46,7 +47,19 @@ export class FontMetrics {
     span.appendChild(this._document.createTextNode(SAMPLE_TEXT));
     container.appendChild(span);
     container.appendChild(img);
-    const baseline = img.offsetTop - span.offsetTop + 2;
+    // The bottom edge of an inline image with no margin sits on the alphabetic baseline.
+    let baseline = img.offsetTop + img.offsetHeight - span.offsetTop;
+    // A fallback font can expand the text Range without expanding its inline span.
+    // Measure the same text as parseTextBounds only when its height differs.
+    if (height && height !== span.offsetHeight && this._document.createRange) {
+      span.textContent = sample;
+      const range = this._document.createRange();
+      range.selectNodeContents(span);
+      if (range.getBoundingClientRect) {
+        const bounds = range.getBoundingClientRect();
+        if (bounds.height === height) baseline = img.getBoundingClientRect().bottom - bounds.top;
+      }
+    }
 
     container.removeChild(span);
     container.appendChild(this._document.createTextNode(SAMPLE_TEXT));
@@ -60,10 +73,11 @@ export class FontMetrics {
 
     return { baseline, middle };
   }
-  getMetrics(font: string): FontMetric {
-    const key = font;
+
+  getMetrics(font: string, sample = SAMPLE_TEXT, height?: number): FontMetric {
+    const key = height ? `${height}:${font}` : font;
     if (typeof this._data[key] === "undefined") {
-      this._data[key] = this.parseMetrics(font);
+      this._data[key] = this.parseMetrics(font, sample, height);
     }
 
     return this._data[key];

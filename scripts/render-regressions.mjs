@@ -124,6 +124,49 @@ for (const engine of requested.length ? requested : Object.keys(drivers)) {
       });
     }
 
+    for (const scale of [1, 2.5]) {
+      check(
+        `text baseline in centered labels at ${scale}x`,
+        async (page) => {
+          await page.setContent(`<!doctype html><style>
+            body { margin: 0; background: white; color: black }
+            #target { width: 200px; font: 12px/20px Arial, sans-serif }
+            span { display: flex; justify-content: center; align-items: center; height: 20px }
+          </style><div id="target"><span>Gallery 123</span><span>风之歌与花之名 ABC</span></div>`);
+          await page.addScriptTag({ content: bundle.toString() });
+          const native = await page.screenshot({ clip: { x: 0, y: 0, width: 200, height: 40 } });
+          const data = await page.evaluate(async () => {
+            const canvas = await html2canvas(document.querySelector("#target"), {
+              scale: devicePixelRatio,
+              logging: false,
+            });
+            return canvas.toDataURL().split(",")[1];
+          });
+          const expected = PNG.sync.read(native);
+          const actual = PNG.sync.read(Buffer.from(data, "base64"));
+          // Compare vertical ink centers per line so antialiasing differences are harmless.
+          function center({ width, height, data }, line) {
+            let sum = 0;
+            let weight = 0;
+            for (let y = (line * height) / 2; y < ((line + 1) * height) / 2; y++) {
+              for (let x = 0; x < width; x++) {
+                const ink = 255 - data[(y * width + x) * 4];
+                sum += y * ink;
+                weight += ink;
+              }
+            }
+            assert.ok(weight > 0, "Expected visible text");
+            return sum / weight;
+          }
+          for (const line of [0, 1]) {
+            const delta = (center(actual, line) - center(expected, line)) / scale;
+            assert.ok(Math.abs(delta) < 0.5, `Line ${line} shifted by ${delta} CSS pixels`);
+          }
+        },
+        scale,
+      );
+    }
+
     checkComposition(check, bundle);
     checkGradients(check, bundle);
     checkShapesAndMasks(check, bundle);
