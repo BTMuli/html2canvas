@@ -10,7 +10,8 @@
 - [ ] `pnpm run format:check`
 - [ ] `pnpm run unittest --runInBand`
 - [ ] `pnpm run build`
-- [ ] Browser rendering tests where applicable (`pnpm run karma` after the build)
+- [ ] `pnpm run test:browser` after the build for rendering or capture changes (list the engines tested)
+- [ ] `pnpm run karma` after the build when the full reftest suite is relevant
 
 ## Compatibility
 

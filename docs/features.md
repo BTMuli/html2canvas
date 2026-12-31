@@ -1,6 +1,6 @@
 # Supported CSS features
 
-This guide covers the default Canvas renderer on `dev`, including changes since the latest [release](../CHANGELOG.md). The renderer measures layout in the browser and supports a subset of CSS values and combinations. The experimental `foreignObjectRendering` option uses a separate, browser-dependent rendering path.
+This guide covers the default Canvas renderer in `@btmuli/html2canvas`. The renderer measures layout in the browser and supports a subset of CSS values and combinations. The experimental [`foreignObjectRendering` option](configuration.md) uses a separate, browser-dependent rendering path.
 
 ## Property index
 
@@ -18,6 +18,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
     - repeating-linear-gradient(), repeating-radial-gradient(), repeating-conic-gradient()
   - background-origin
   - background-position
+  - background-repeat
   - background-size
 - border
   - border-collapse (`collapse` and `separate`)
@@ -32,6 +33,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - clip-path (including `-webkit-clip-path`, see shapes below)
 - content
 - color (including modern color functions; see below)
+- direction (including right-to-left text)
 - display
 - filter (see supported functions below)
 - flex
@@ -50,6 +52,7 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - left
 - letter-spacing
 - line-break
+- line-height
 - `-webkit-line-clamp` (horizontal text with `-webkit-box-orient: vertical`)
 - list-style
   - list-style-image
@@ -90,10 +93,12 @@ This guide covers the default Canvas renderer on `dev`, including changes since 
 - text-underline-position (`under`)
 - top
 - transform (**Limited support**)
+- transform-origin
 - translate (individual 2D translation)
 - visibility
 - white-space
 - width
+- `-webkit-text-fill-color`
 - `-webkit-text-stroke`
 - word-break
 - word-spacing
@@ -123,6 +128,8 @@ The renderer adds an ellipsis only when more text follows the last visible line.
 
 **Tabular figures.** With `font-variant-numeric: tabular-nums`, the renderer requests the font's OpenType tabular digits when setting the canvas font. If the browser or font lacks support, digits retain their default widths.
 
+**Font metrics and fallback glyphs.** When a fallback font changes the measured height of a text run, the renderer checks the baseline using the actual text. This improves vertical alignment in centered labels that mix scripts. If a webfont fails to load or [times out during cloning](configuration.md#clone-timing), the capture can still use a fallback font.
+
 **Text decorations.** The renderer accepts lengths and percentages for `text-decoration-thickness` and `text-underline-offset`. It treats `from-font` thickness as `auto` because Canvas does not expose the font's underline metrics.
 
 ## Clipping and compositing
@@ -141,7 +148,7 @@ The basic shapes accept pixels, percentages, zero and additive `calc()` expressi
 
 **Blending.** Background layers blend in an isolated group. An element with `mix-blend-mode` blends its composited subtree with the backdrop. Group opacity and `isolation: isolate` keep descendant blends inside the group. Only CSS modes with equivalent Canvas blend operations are supported.
 
-**Gradient text.** `background-clip: text` uses an alpha mask of the element's text and in-flow, untransformed descendants. Use transparent `color` or `-webkit-text-fill-color` to reveal the background. Text shadows are drawn separately. Canvas glyph edges and shadow coverage may differ from the browser.
+**Gradient text.** `background-clip: text` uses an alpha mask of the element's text and in-flow, untransformed descendants. Use transparent `color` or `-webkit-text-fill-color` to reveal the background. Transparent glyphs can still cast a `text-shadow`. Canvas glyph edges and shadow coverage may differ from the browser.
 
 **Gradients and borders.** Repeating gradients use the distance between their first and last color stops. Very dense repeats that would require more than 16,384 stops use the last color, as do conic gradients without Canvas `createConicGradient()`. Border images use nine slices with optional center fill, widths, outsets and per-axis repetition. When a repeat needs separate draw calls, the renderer stretches the slice above 4,096 tiles.
 

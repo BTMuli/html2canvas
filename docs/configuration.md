@@ -7,11 +7,11 @@
 | `allowTaint`             | `false`                            | Allow cross-origin resources to taint the canvas. Tainted canvases cannot be exported or read.                                                                                   |
 | `backgroundColor`        | `#ffffff`                          | Default canvas background; set to `null` for a transparent fallback. When rendering the document root, the document or body background takes precedence if it is nontransparent. |
 | `cache`                  | New internal cache                 | Advanced option: reuse a compatible internal resource cache.                                                                                                                     |
-| `canvas`                 | New canvas                         | Supply an existing HTMLCanvasElement. For the default renderer, allocate the required pixel dimensions before rendering.                                                         |
+| `canvas`                 | New canvas                         | Supply an existing HTMLCanvasElement. The computed Canvas renderer leaves its bitmap dimensions unchanged.                                                                       |
 | `foreignObjectRendering` | `false`                            | Use the experimental SVG foreignObject renderer instead of the computed Canvas renderer. Browser support and rendering behavior vary.                                            |
 | `ignoreElements`         | None                               | Predicate returning `true` for elements excluded from cloning.                                                                                                                   |
-| `imageSmoothing`         | Canvas default                     | Enable or disable interpolation for bitmaps with automatic CSS rendering. Explicit CSS pixelation takes priority.                                                                |
-| `imageSmoothingQuality`  | Canvas default                     | Hint for enabled interpolation on supporting browsers: `"low"`, `"medium"` or `"high"`.                                                                                          |
+| `imageSmoothing`         | Canvas default                     | Canvas interpolation override when CSS `image-rendering` is `auto`.                                                                                                              |
+| `imageSmoothingQuality`  | Canvas default                     | Canvas 2D interpolation hint: `"low"`, `"medium"` or `"high"` when supported.                                                                                                    |
 | `imageTimeout`           | `15000`                            | Image loading timeout in milliseconds; `0` disables the timeout.                                                                                                                 |
 | `logging`                | `true`                             | Enable diagnostic logging.                                                                                                                                                       |
 | `onclone`                | None                               | Callback receiving the cloned document and element. It may return void or a promise, which is awaited before rendering. Changes do not affect the original document.             |
@@ -32,11 +32,28 @@
 
 Use the `data-html2canvas-ignore` attribute to exclude an element and its descendants from the cloned rendering tree.
 
+## Canvas size and image smoothing
+
+If you supply a canvas, allocate its bitmap at the output size before calling the default renderer. For example, a 400 × 200 CSS pixel capture at `scale: 2` needs an 800 × 400 bitmap. The experimental foreign-object renderer resizes the supplied canvas itself.
+
+With the default renderer, CSS `image-rendering` takes precedence over `imageSmoothing`. The values `pixelated` and `crisp-edges` disable smoothing, while `smooth` enables it. The browser determines the effect of `imageSmoothingQuality` when smoothing is enabled. The foreign-object renderer ignores both options.
+
 ## Progress and cancellation
 
 Pass an optional `AbortSignal` to stop a capture. The default renderer checks for cancellation before cloning, while waiting for resources or an asynchronous `onclone`, and between drawing operations. Synchronous JavaScript and individual Canvas operations run to completion. The renderer stops waiting for caller-owned work such as a shared cache or an asynchronous callback. That work can still finish independently. Cancellation respects `removeContainer` and can leave partial pixels on a supplied canvas.
 
-`onProgress(phase, percent, durationMs)` reports coarse milestones. The default path emits `clone` at 10 and 30, `parse` at 50, `layout` at 60 and `render` at 90 and 100. The experimental foreign-object path skips `parse`. The last event follows cleanup and is omitted on cancellation or failure. Exceptions and rejected promises from the observer are logged without stopping a capture. The duration measures time since the previous event, including work in synchronous callbacks.
+`onProgress(phase, percent, durationMs)` reports fixed milestones. The percentages do not estimate the remaining time. TypeScript users can import the `ProgressPhase` type from `@btmuli/html2canvas`.
+
+| Phase    | Percent | When the callback runs                                   |
+| -------- | ------- | -------------------------------------------------------- |
+| `clone`  | 10      | Before cloning begins                                    |
+| `clone`  | 30      | After the clone is ready and `onclone` has settled       |
+| `parse`  | 50      | After DOM parsing, skipped with `foreignObjectRendering` |
+| `layout` | 60      | Before the renderer is created                           |
+| `render` | 90      | After drawing, before cleanup                            |
+| `render` | 100     | After successful completion and any requested cleanup    |
+
+`durationMs` measures milliseconds since the previous milestone, including time spent in synchronous callbacks. The renderer does not wait for promises returned by `onProgress`. Callback exceptions and rejected promises are logged when logging is enabled. They do not stop the capture. A failed or cancelled capture skips the 100% event.
 
 ```js
 const controller = new AbortController();
@@ -52,7 +69,7 @@ const canvas = await capture;
 
 ## Clone timing
 
-Before calling `onclone`, the renderer waits for cloned stylesheets, images and fonts, then restores scroll positions. Stylesheets and fonts each have a 15-second grace period. The image wait follows `imageTimeout`, including `0` for an unlimited wait. Failed or timed-out resources can leave images missing or text rendered with fallback fonts.
+Before calling `onclone`, the renderer waits for cloned stylesheets, images, eagerly loaded `srcdoc` iframes and fonts, then restores scroll positions. Stylesheets, fonts and `srcdoc` iframes each have a 15-second grace period. The image wait follows `imageTimeout`, including `0` for an unlimited wait. Failed or timed-out resources can leave images missing or text rendered with fallback fonts.
 
 After the callback settles, the renderer reapplies the requested window offset and preserves changes to individual scroll containers. It reads the capture width and height at that point. If the callback adds new resources, await them inside the callback before measuring the final layout.
 
